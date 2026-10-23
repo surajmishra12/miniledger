@@ -25,13 +25,42 @@ export function createLogDelivery(logger: Logger): OtpDelivery {
 export const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 export const RESEND_TIMEOUT_MS = 10_000;
 
-/** The email: only the code and its lifetime (architecture.md §7.2). */
+/**
+ * The sign-in email (architecture.md §7.2): the code, its lifetime and why it was sent; no personal
+ * data and no links. A complete, plain HTML document with a matching text part reads as an
+ * ordinary transactional message to spam filters, unlike a bare fragment.
+ */
 export function otpEmail(code: string) {
-  return {
-    subject: 'Your MiniLedger code',
-    text: `Your MiniLedger code is ${code}. It expires in 5 minutes.\n\nIf you didn't request this, you can ignore this email.`,
-    html: `<p>Your MiniLedger code is</p><p style="font-size:28px;font-weight:700;letter-spacing:4px">${code}</p><p>It expires in 5 minutes.</p><p style="color:#6b6b6b">If you didn't request this, you can ignore this email.</p>`,
-  };
+  const text = [
+    `Your MiniLedger sign-in code is ${code}`,
+    '',
+    'Enter it in the app to sign in. It expires in 5 minutes and can be used once.',
+    '',
+    "Someone asked to sign in to MiniLedger with this email address. If it wasn't you, you can ignore this email; nobody can sign in without the code.",
+    '',
+    'MiniLedger, a personal ledger for money you lend and borrow.',
+  ].join('\n');
+
+  const html = `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Your MiniLedger sign-in code</title></head>
+<body style="margin:0;padding:0;background:#FAF7F2">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF7F2;padding:32px 16px">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#FFFFFF;border:1px solid #E6DCD2;border-radius:16px;font-family:Arial,Helvetica,sans-serif;color:#2A1B17">
+<tr><td style="padding:28px 28px 8px;font-size:20px;font-weight:700"><span style="color:#B4472B">Mini</span>Ledger</td></tr>
+<tr><td style="padding:8px 28px 0;font-size:16px;line-height:24px">Your sign-in code is</td></tr>
+<tr><td style="padding:12px 28px;font-size:32px;line-height:40px;font-weight:700;letter-spacing:6px">${code}</td></tr>
+<tr><td style="padding:0 28px 20px;font-size:15px;line-height:22px">Enter it in the app to sign in. It expires in 5 minutes and can be used once.</td></tr>
+<tr><td style="padding:16px 28px 28px;border-top:1px solid #E6DCD2;font-size:13px;line-height:20px;color:#6B5A53">Someone asked to sign in to MiniLedger with this email address. If it wasn&#39;t you, you can ignore this email; nobody can sign in without the code.</td></tr>
+</table>
+<p style="margin:16px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#8C7B73">MiniLedger, a personal ledger for money you lend and borrow.</p>
+</td></tr>
+</table>
+</body>
+</html>`;
+
+  return { subject: `${code} is your MiniLedger sign-in code`, text, html };
 }
 
 /**

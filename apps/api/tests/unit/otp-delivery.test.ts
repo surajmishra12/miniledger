@@ -30,10 +30,15 @@ describe('createResendDelivery', () => {
     expect(body).toMatchObject({
       from: 'MiniLedger <no-reply@mail.example.com>',
       to: ['someone@example.com'],
-      subject: 'Your MiniLedger code',
+      subject: '123456 is your MiniLedger sign-in code',
     });
     expect(body.text).toContain('123456');
     expect(body.text).toContain('expires in 5 minutes');
+    // A full document with the same code, and no links (phishing-style content scores worse).
+    expect(body.html).toMatch(/^<!doctype html>/);
+    expect(body.html).toContain('123456');
+    expect(body.html).not.toMatch(/<a\s|https?:\/\//);
+    expect(body.text).not.toMatch(/https?:\/\//);
     expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 
