@@ -6,7 +6,6 @@ import {
   amountSchema,
   codePointLength,
   dateSchema,
-  loanDetailDtoSchema,
   NOTE_MAX,
   paiseToRupeesInput,
   parseRupeesToPaise,
@@ -29,7 +28,7 @@ import { MoneyField } from '@/components/MoneyField';
 import { Screen } from '@/components/Screen';
 import { useSnackbar } from '@/components/Snackbar';
 import { TextField, type TextInputRef } from '@/components/TextField';
-import { api, ApiError } from '@/lib/api-client';
+import { ApiError } from '@/lib/api-client';
 import { errorCopy, isConnectionProblem, OFFLINE_SAVE_COPY } from '@/lib/error-copy';
 import { deviceToday, duePresets } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
@@ -39,6 +38,7 @@ import { useTheme } from '@/theme/theme-provider';
 import { radius, space } from '@/theme/tokens';
 
 import { createLoan, updateLoan, useLoanList } from './api';
+import { readLedger } from './local-store';
 import { PersonPicker, type PersonChoice } from './PersonPicker';
 
 type Direction = 'LENT' | 'BORROWED';
@@ -298,7 +298,9 @@ export function LoanForm(props: Props) {
         setNotice(errorCopy(error));
       } else if (error instanceof ApiError && error.code === 'RECORD_CHANGED' && editing) {
         // Was it our own earlier save that landed? (architecture.md §5.2)
-        const latest = await api(`/loans/${editing.id}`, loanDetailDtoSchema).catch(() => null);
+        const latest = await readLedger()
+          .then(({ loans }) => loans.get(editing.id))
+          .catch(() => null);
         const paise = parseRupeesToPaise(amount);
         const same =
           latest &&

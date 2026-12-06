@@ -6,7 +6,7 @@ import { DATE_MESSAGES, formatPaise, type LoanMutationResponse } from '@miniledg
 
 import type { AppContext } from '../../context';
 import { TX_OPTIONS } from '../../context';
-import type { User } from '../../generated/prisma/client';
+import type { Prisma, User } from '../../generated/prisma/client';
 import { fromDbDate, todayIn, toDbDate } from '../../lib/dates';
 import { AppError, isUniqueViolation, notFound, validationError } from '../../lib/errors';
 import { toSafeInteger } from '../../lib/numbers';
@@ -32,8 +32,11 @@ type PatchInput = {
   note?: string | null | undefined;
 };
 
-export function createRepaymentsService(ctx: AppContext) {
-  const { prisma, clock } = ctx;
+export function createRepaymentsService(ctx: AppContext, transaction?: Prisma.TransactionClient) {
+  const { clock } = ctx;
+  const prisma = transaction ?? ctx.prisma;
+  const transact = <T>(run: (tx: Prisma.TransactionClient) => Promise<T>) =>
+    transaction ? run(transaction) : ctx.prisma.$transaction(run, TX_OPTIONS);
 
   async function respond(
     user: User,
@@ -56,7 +59,7 @@ export function createRepaymentsService(ctx: AppContext) {
   ): Promise<{ status: 200 | 201; body: LoanMutationResponse }> {
     for (let attempt = 0; ; attempt++) {
       try {
-        const status = await prisma.$transaction(async (tx) => {
+        const status = await transact(async (tx) => {
           const existing = await tx.repayment.findUnique({ where: { id: input.id } });
           if (existing) {
             const same =
@@ -97,10 +100,10 @@ export function createRepaymentsService(ctx: AppContext) {
             data: { version: { increment: 1 }, lastActivityAt: now },
           });
           return 201 as const;
-        }, TX_OPTIONS);
+        });
         return { status, body: await respond(user, loanId, input.id) };
       } catch (error) {
-        if (attempt === 0 && isUniqueViolation(error)) continue;
+        if (!transaction && attempt === 0 && isUniqueViolation(error)) continue;
         throw error;
       }
     }
@@ -112,7 +115,7 @@ export function createRepaymentsService(ctx: AppContext) {
     repaymentId: string,
     input: PatchInput,
   ): Promise<LoanMutationResponse> {
-    await prisma.$transaction(async (tx) => {
+    await transact(async (tx) => {
       const now = clock.now();
       const today = todayIn(user.timezone, now);
       const locked = await lockLoan(tx, user.id, loanId);
@@ -143,12 +146,12 @@ export function createRepaymentsService(ctx: AppContext) {
         where: { id: loanId },
         data: { version: { increment: 1 }, lastActivityAt: now },
       });
-    }, TX_OPTIONS);
+    });
     return respond(user, loanId, repaymentId);
   }
 
   async function remove(user: User, loanId: string, repaymentId: string): Promise<void> {
-    await prisma.$transaction(async (tx) => {
+    await transact(async (tx) => {
       const now = clock.now();
       const locked = await lockLoan(tx, user.id, loanId);
       if (!locked) throw notFound();
@@ -160,7 +163,7 @@ export function createRepaymentsService(ctx: AppContext) {
         where: { id: loanId },
         data: { version: { increment: 1 }, lastActivityAt: now },
       });
-    }, TX_OPTIONS);
+    });
   }
 
   return { create, update, remove };

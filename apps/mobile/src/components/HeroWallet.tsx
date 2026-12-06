@@ -14,18 +14,17 @@ import Svg, { Circle, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { useTheme } from '@/theme/theme-provider';
 
-/** Brand palette taken from the app icon; identical in both themes like the logo itself. */
 const BRAND = {
-  frame: '#4A2620',
-  cover: '#C65A3A',
-  spine: '#A9472C',
-  edge: '#D9704F',
-  page: '#FBF3E6',
-  pageBack: '#EEDDC2',
-  ring: '#F3E6D2',
-  coin: '#E9AE45',
-  coinRim: '#B67A1C',
-  coinInk: '#5A3410',
+  frame: '#242426',
+  cover: '#66666A',
+  spine: '#424245',
+  edge: '#7D7D81',
+  page: '#F4F4F5',
+  pageBack: '#D8D8DA',
+  ring: '#E8E8EA',
+  coin: '#EBEBED',
+  coinRim: '#A8A8AC',
+  coinInk: '#28282A',
 } as const;
 
 const VIEW_BOX = '0 0 512 512';

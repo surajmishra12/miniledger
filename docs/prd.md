@@ -69,7 +69,7 @@ Informal personal loans are often tracked mentally or in chat messages. Users fo
 - India-first; display and record money in **INR (₹)** only. Store exact amounts in **integer paise**; no floating-point financial calculations.
 - One account owns its own records. A **person** is a name in the user's ledger, not another registered user. Two users who record each other are completely independent ledgers.
 - No bank integrations, payments, debt enforcement, or automatic messages.
-- Internet is required for sign-in and every ledger read/write; receipt photos are device-local.
+- Internet is required for first sign-in and initial sync. Ledger reads and writes work offline after this point. Receipt photos are device-local.
 - Android is the initial release target. An iOS release is not part of V1.
 - English-only UI copy in V1; person names and notes accept any Unicode script.
 
@@ -94,7 +94,7 @@ Informal personal loans are often tracked mentally or in chat messages. Users fo
 | **P1 — Public V1** | Dark mode and system-theme option | Required before public release; not required for P0 |
 | **P1 — Public V1** | Validation, automated tests, account deletion, privacy and error states | Reliability and release readiness |
 
-**Not in V1:** SMS delivery; Firebase; Google Sign-In; automatic reminders/notifications; WhatsApp messaging; PDF/CSV exports; biometric lock; cloud receipt storage/sync; analytics dashboards or charts; multiple currencies; recurring loans; interest calculation; loan approval by the other person; money transfer; offline ledger reads or writes; a web app; subscriptions or monetization; phone-contact import.
+**Outside scope:** SMS delivery, Firebase, Google Sign-In, automatic reminders, WhatsApp messaging, PDF or CSV exports, biometric lock, cloud receipt storage, analytics dashboards, multiple currencies, recurring loans, interest calculations, loan approval by the other person, money transfers, a web app, subscriptions, and phone-contact import.
 
 **Scope rule:** P0 is delivered and tested first. P1 features must never delay the mandatory assignment submission. There is one codebase, not two separate products. P0 may ship light theme only.
 
@@ -321,7 +321,7 @@ Contract requirements: one error format with stable codes, correct HTTP status c
 
 **Reliability and usability**
 - Correct loading, offline, retry, and error states. Free-tier cold starts are communicated, not presented as failures.
-- No real-time sync, notifications, or offline write capability.
+- Save ledger changes locally and sync automatically on reconnect and app resume. Show queued or blocked changes until resolved.
 - Responsive Android layouts and accessible overdue indicators.
 
 **Data and privacy**

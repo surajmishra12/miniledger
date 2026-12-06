@@ -6,6 +6,7 @@ import { requireAuth } from './middleware/require-auth';
 import { createAuthRoutes } from './modules/auth/auth.routes';
 import { createOtpService } from './modules/auth/otp.service';
 import { createSessionService } from './modules/auth/session.service';
+import { createSyncRoutes } from './modules/ledger/sync.routes';
 import { createLoanRoutes } from './modules/loans/loans.routes';
 import { createLoansService } from './modules/loans/loans.service';
 import { createPeopleRoutes } from './modules/people/people.routes';
@@ -33,6 +34,7 @@ export function createRoutes(ctx: AppContext): Router {
   v1.use('/people', auth, createPeopleRoutes(createPeopleService(ctx)));
   v1.use('/loans', auth, createLoanRoutes(createLoansService(ctx), createRepaymentsService(ctx)));
   v1.use('/summary', auth, createSummaryRoutes(ctx));
+  v1.use('/ledger-sync', auth, createSyncRoutes(ctx));
   router.use('/v1', v1);
 
   return router;

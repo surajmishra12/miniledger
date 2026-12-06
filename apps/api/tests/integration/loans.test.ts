@@ -427,7 +427,10 @@ describe('GET /v1/loans', () => {
           `?sort=${sort}&limit=2${cursor ? `&cursor=${cursor}` : ''}`,
         );
         expect(page.items.length).toBeLessThanOrEqual(2);
-        seen.push(...names(page));
+        for (const name of names(page)) {
+          expect(seen, `duplicate row in ${sort} pagination`).not.toContain(name);
+          seen.push(name);
+        }
         cursor = page.nextCursor;
       } while (cursor);
       expect(seen).toEqual(all);

@@ -11,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { ConnectingNotice } from '@/components/ConnectingNotice';
+import { SyncNotice } from '@/features/ledger/SyncNotice';
 import { EmptyState } from '@/components/EmptyState';
 import { Group } from '@/components/Group';
 import { IconBadge } from '@/components/IconBadge';
@@ -206,6 +207,7 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.canvas }]} edges={['top']}>
       <ConnectingNotice />
+      <SyncNotice />
       <ScrollView
         ref={scroll}
         contentContainerStyle={styles.content}

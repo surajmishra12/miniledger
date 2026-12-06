@@ -5,13 +5,17 @@
 **Last reviewed:** 22 October 2026  
 **Platform:** Android • React Native + Expo  
 **Themes:** Light (P0 and default), Dark and Use device setting (required for public V1)  
-**Visual identity:** Terracotta & Cream (light) · Onyx & Ember (dark), derived from the MiniLedger logo  
+**Visual identity:** Monochrome light and dark themes with semantic color and translucent navigation
 **Companion documents:** [`prd.md`](./prd.md) (behavior and scope), [`architecture.md`](./architecture.md) (implementation and API contracts)  
 **Terminology:** "person / people" for anyone in the user's ledger (PRD §0). The word "friend" never appears in UI copy.
 
 ---
 
 ## 0. Design contract
+
+The December upgrade uses neutral black, white, and gray across both themes. Semantic color is reserved for meanings such as received, overdue, and error. Floating navigation and action sheets use a translucent surface, a fine highlight, and an opaque alternative for high-contrast settings. Forms, balances, and activity history use solid surfaces. These choices supersede the earlier color values and material rules in this document.
+
+The bottom navigation reads Home, People, Add, Ledger, and Settings. Ledger switches between Loans and Trackers. Tracker details emphasize the current balance and retain a dated payment and correction history. A pending offline operation is saved on the device and identified as pending sync until the server confirms it.
 
 This document is the **single source of truth for MiniLedger's visual language and user-facing interaction design**. Implement the product requirements in `prd.md` without adding features merely because they would look appealing in a mockup. Where this document discusses an interaction, the PRD controls its business rules. Architecture, API and library choices belong in `architecture.md`.
 

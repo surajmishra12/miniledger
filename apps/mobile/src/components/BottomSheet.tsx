@@ -7,6 +7,7 @@ import { useTheme } from '@/theme/theme-provider';
 import { radius, space } from '@/theme/tokens';
 
 import { AppText } from './AppText';
+import { GlassMaterial } from './GlassMaterial';
 
 type Props = {
   visible: boolean;
@@ -20,7 +21,7 @@ type Props = {
  * (200 ms) (design.md §8.1). Scrim tap and Android back close it. Light: S3 shadow; dark: hairline.
  */
 export function BottomSheet({ visible, title, onClose, children }: Props) {
-  const { colors, scheme, shadow, reduceMotion } = useTheme();
+  const { colors, shadow, reduceMotion } = useTheme();
   const insets = useSafeAreaInsets();
   const [mounted, setMounted] = useState(visible);
   const [progress] = useState(() => new Animated.Value(0));
@@ -29,14 +30,16 @@ export function BottomSheet({ visible, title, onClose, children }: Props) {
 
   useEffect(() => {
     if (!mounted) return;
-    Animated.timing(progress, {
+    const transition = Animated.timing(progress, {
       toValue: visible ? 1 : 0,
       duration: reduceMotion ? 0 : visible ? durations.sheetIn : durations.sheetOut,
       easing: visible ? Easing.bezier(0.2, 0, 0, 1) : Easing.bezier(0.3, 0, 1, 1),
       useNativeDriver: true,
-    }).start(({ finished }) => {
+    });
+    transition.start(({ finished }) => {
       if (finished && !visible) setMounted(false);
     });
+    return () => transition.stop();
   }, [visible, mounted, progress, reduceMotion]);
 
   const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [420, 0] });
@@ -63,15 +66,13 @@ export function BottomSheet({ visible, title, onClose, children }: Props) {
         style={[
           styles.sheet,
           {
-            backgroundColor: colors.surfaceRaised,
-            paddingBottom: insets.bottom + space.s5,
+            bottom: Math.max(insets.bottom, space.s2) + space.s2,
             transform: [{ translateY }],
           },
-          scheme === 'dark'
-            ? { borderColor: colors.outline, borderWidth: StyleSheet.hairlineWidth * 2 }
-            : shadow('s3'),
+          shadow('s3'),
         ]}
       >
+        <GlassMaterial radius={radius.xl + space.s1} />
         <View style={[styles.handle, { backgroundColor: colors.outlineStrong }]} />
         {title ? (
           <AppText variant="section" accessibilityRole="header">
@@ -88,13 +89,12 @@ const styles = StyleSheet.create({
   fill: { ...StyleSheet.absoluteFill },
   sheet: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
+    left: space.s3,
+    right: space.s3,
+    borderRadius: radius.xl + space.s1,
     paddingHorizontal: space.s5,
     paddingTop: space.s3,
+    paddingBottom: space.s5,
     gap: space.s4,
   },
   handle: { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', opacity: 0.6 },

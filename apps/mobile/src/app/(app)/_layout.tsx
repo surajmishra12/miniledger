@@ -29,6 +29,10 @@ export default function AppLayout() {
         <Stack.Screen name="loans/[id]/repayments/new" />
         <Stack.Screen name="loans/[id]/repayments/[repaymentId]" />
         <Stack.Screen name="people/[id]" />
+        <Stack.Screen name="trackers/new" />
+        <Stack.Screen name="trackers/[id]/index" />
+        <Stack.Screen name="trackers/[id]/edit" />
+        <Stack.Screen name="trackers/[id]/activity" />
         <Stack.Screen name="settings/delete-account" />
       </Stack>
     </AddSheetProvider>

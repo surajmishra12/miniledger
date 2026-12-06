@@ -65,15 +65,18 @@ function cursorAfter(sort: LoanListQuery['sort'], row: LoanRow): LoanCursor {
     case 'dueDate':
       return { v: 1, sort, after: [row.due_date, row.id] };
     case 'recent':
-      return { v: 1, sort, after: [row.last_activity_at.toISOString(), row.id] };
+      return { v: 1, sort, after: [row.last_activity_at_cursor, row.id] };
   }
 }
 
 const idConflict = () =>
   new AppError('ID_CONFLICT', 'This ID is already used by a different record.');
 
-export function createLoansService(ctx: AppContext) {
-  const { prisma, clock } = ctx;
+export function createLoansService(ctx: AppContext, transaction?: Prisma.TransactionClient) {
+  const { clock } = ctx;
+  const prisma = transaction ?? ctx.prisma;
+  const transact = <T>(run: (tx: Prisma.TransactionClient) => Promise<T>) =>
+    transaction ? run(transaction) : ctx.prisma.$transaction(run, TX_OPTIONS);
   const today = (user: User) => todayIn(user.timezone, clock.now());
 
   async function list(user: User, query: LoanListQuery): Promise<LoanListResponse> {
@@ -196,7 +199,7 @@ export function createLoansService(ctx: AppContext) {
   ): Promise<{ status: 200 | 201; loan: LoanDto }> {
     for (let attempt = 0; ; attempt++) {
       try {
-        const status = await prisma.$transaction(async (tx) => {
+        const status = await transact(async (tx) => {
           const existing = await tx.loan.findUnique({
             where: { id: input.id },
             include: { person: true },
@@ -227,14 +230,14 @@ export function createLoansService(ctx: AppContext) {
             },
           });
           return 201 as const;
-        }, TX_OPTIONS);
+        });
 
         const loan = await getLoanDto(prisma, user.id, input.id, today(user));
         if (!loan) throw notFound();
         return { status, loan };
       } catch (error) {
         // A concurrent request with the same ID won the insert: re-run to replay its result.
-        if (attempt === 0 && isUniqueViolation(error)) continue;
+        if (!transaction && attempt === 0 && isUniqueViolation(error)) continue;
         throw error;
       }
     }
@@ -246,7 +249,7 @@ export function createLoansService(ctx: AppContext) {
     loanId: string,
     input: { paidOn?: string | undefined; note?: string | null | undefined },
   ): Promise<SettleResponse> {
-    const repayment = await prisma.$transaction(async (tx) => {
+    const repayment = await transact(async (tx) => {
       const now = clock.now();
       const asOfDate = todayIn(user.timezone, now);
       const locked = await lockLoan(tx, user.id, loanId);
@@ -274,7 +277,7 @@ export function createLoansService(ctx: AppContext) {
         data: { version: { increment: 1 }, lastActivityAt: now },
       });
       return created;
-    }, TX_OPTIONS);
+    });
 
     const loan = await getLoanDto(prisma, user.id, loanId, today(user));
     if (!loan) throw notFound();
@@ -295,7 +298,7 @@ export function createLoansService(ctx: AppContext) {
       note?: string | null | undefined;
     },
   ): Promise<LoanDto> {
-    await prisma.$transaction(async (tx) => {
+    await transact(async (tx) => {
       const now = clock.now();
       const asOfDate = todayIn(user.timezone, now);
       const locked = await lockLoan(tx, user.id, loanId);
@@ -350,7 +353,7 @@ export function createLoansService(ctx: AppContext) {
           lastActivityAt: now,
         },
       });
-    }, TX_OPTIONS);
+    });
 
     const loan = await getLoanDto(prisma, user.id, loanId, today(user));
     if (!loan) throw notFound();
@@ -359,11 +362,11 @@ export function createLoansService(ctx: AppContext) {
 
   /** Permanent delete; repayments cascade (PRD FR-03.8). */
   async function remove(user: User, loanId: string): Promise<void> {
-    await prisma.$transaction(async (tx) => {
+    await transact(async (tx) => {
       const locked = await lockLoan(tx, user.id, loanId);
       if (!locked) throw notFound();
       await tx.loan.delete({ where: { id: loanId } });
-    }, TX_OPTIONS);
+    });
   }
 
   return { list, detail, create, settle, update, remove };

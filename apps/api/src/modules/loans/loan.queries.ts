@@ -24,7 +24,7 @@ export type LoanRow = {
   due_date: string;
   note: string | null;
   version: number;
-  last_activity_at: Date;
+  last_activity_at_cursor: string;
   created_at: Date;
   updated_at: Date;
 };
@@ -68,7 +68,9 @@ export async function queryLoans(
     SELECT id, person_id, person_name, person_archived, direction, principal_paise, repaid_paise,
            outstanding_paise, bucket,
            to_char(loan_date, 'YYYY-MM-DD') AS loan_date, to_char(due_date, 'YYYY-MM-DD') AS due_date,
-           note, version, last_activity_at, created_at, updated_at
+           note, version, last_activity_at,
+           to_char(last_activity_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS last_activity_at_cursor,
+           created_at, updated_at
     FROM calc
     WHERE TRUE ${params.having ?? Prisma.empty}
     ORDER BY ${params.orderBy}
@@ -94,7 +96,7 @@ export function toLoanDto(row: LoanRow, today: string): LoanDto {
     dueDate: row.due_date,
     note: row.note,
     version: row.version,
-    lastActivityAt: row.last_activity_at.toISOString(),
+    lastActivityAt: row.last_activity_at_cursor,
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
     asOfDate: today,

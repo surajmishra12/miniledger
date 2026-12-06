@@ -20,12 +20,6 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-  type SharedValue,
-} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
@@ -42,8 +36,11 @@ import { SectionHeader } from '@/components/SectionHeader';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { SkeletonList } from '@/components/Skeleton';
 import { Divider } from '@/components/Surface';
+import { Header } from '@/components/Header';
 import { useAddSheet } from '@/features/ledger/AddSheet';
 import { useLoanList, useSummary, type LoanFilters } from '@/features/ledger/api';
+import { SyncNotice } from '@/features/ledger/SyncNotice';
+import { TrackerList } from '@/features/trackers/TrackerList';
 import { EmptyLedgerIllustration } from '@/features/ledger/illustrations';
 import {
   buildLoanItems,
@@ -51,9 +48,7 @@ import {
   type ListItem,
   type LoanSection,
 } from '@/features/ledger/sections';
-import { ApiError } from '@/lib/api-client';
 import { useDebounced } from '@/lib/hooks';
-import { durations } from '@/theme/motion';
 import { useTheme } from '@/theme/theme-provider';
 import { radius, space, type ColorTokens } from '@/theme/tokens';
 
@@ -85,14 +80,8 @@ const isDirection = (v: unknown): v is Direction => v === 'ALL' || v === 'LENT' 
 const isStatus = (v: unknown): v is Status =>
   v === 'all' || v === 'outstanding' || v === 'overdue' || v === 'repaid';
 
-/** Dims rows while a new filter loads, then cross-fades them in (design.md §8.1). */
-function Fade({ dim, children }: { dim: SharedValue<number>; children: React.ReactNode }) {
-  const style = useAnimatedStyle(() => ({ opacity: dim.get() }));
-  return <Animated.View style={style}>{children}</Animated.View>;
-}
-
-export default function LoansScreen() {
-  const { colors, reduceMotion } = useTheme();
+function LoansScreen() {
+  const { colors } = useTheme();
   const addSheet = useAddSheet();
   const params = useLocalSearchParams<{ direction?: string; status?: string; f?: string }>();
   const list = useRef<FlatList<Row>>(null);
@@ -129,21 +118,6 @@ export default function LoansScreen() {
 
   const summary = useSummary();
   const loans = useLoanList(filters);
-
-  const staleCursor = loans.error instanceof ApiError && loans.error.code === 'INVALID_CURSOR';
-  const { refetch } = loans;
-  useEffect(() => {
-    if (staleCursor) void refetch();
-  }, [staleCursor, refetch]);
-
-  const dim = useSharedValue(1);
-  useEffect(() => {
-    dim.set(
-      withTiming(loans.isPlaceholderData ? 0.45 : 1, {
-        duration: reduceMotion ? 0 : durations.list,
-      }),
-    );
-  }, [loans.isPlaceholderData, reduceMotion, dim]);
 
   const loanItems = useMemo(() => {
     const seen = new Set<string>();
@@ -231,7 +205,7 @@ export default function LoansScreen() {
 
   const state = loans.isPending ? (
     <SkeletonList />
-  ) : loans.isError && !staleCursor ? (
+  ) : loans.isError ? (
     <InlineNotice
       tone="offline"
       message="Couldn't load your loans."
@@ -262,7 +236,7 @@ export default function LoansScreen() {
       case 'title':
         return (
           <View style={styles.titleRow}>
-            <AppText variant="title" accessibilityRole="header">
+            <AppText variant="section" accessibilityRole="header">
               Loans
             </AppText>
             <Button
@@ -285,33 +259,31 @@ export default function LoansScreen() {
       }
       case 'loan':
         return (
-          <Fade dim={dim}>
-            <View
-              style={[
-                styles.rowWrap,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.outline,
-                  borderTopWidth: item.first ? 1 : 0,
-                  borderTopLeftRadius: item.first ? radius.lg : 0,
-                  borderTopRightRadius: item.first ? radius.lg : 0,
-                  borderBottomWidth: item.last ? 1 : 0,
-                  borderBottomLeftRadius: item.last ? radius.lg : 0,
-                  borderBottomRightRadius: item.last ? radius.lg : 0,
-                  marginTop: item.first && sort !== 'attention' ? space.s3 : 0,
-                },
-              ]}
-            >
-              <LoanRow loan={item.loan} onPress={openLoan} />
-              {item.last ? null : <Divider inset={68} />}
-            </View>
-          </Fade>
+          <View
+            style={[
+              styles.rowWrap,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.outline,
+                borderTopWidth: item.first ? 1 : 0,
+                borderTopLeftRadius: item.first ? radius.lg : 0,
+                borderTopRightRadius: item.first ? radius.lg : 0,
+                borderBottomWidth: item.last ? 1 : 0,
+                borderBottomLeftRadius: item.last ? radius.lg : 0,
+                borderBottomRightRadius: item.last ? radius.lg : 0,
+                marginTop: item.first && sort !== 'attention' ? space.s3 : 0,
+              },
+            ]}
+          >
+            <LoanRow loan={item.loan} onPress={openLoan} />
+            {item.last ? null : <Divider inset={68} />}
+          </View>
         );
     }
   };
 
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: colors.canvas }]} edges={['top']}>
+    <View style={[styles.fill, { backgroundColor: colors.canvas }]}>
       <ConnectingNotice />
       <FlatList
         ref={list}
@@ -345,7 +317,7 @@ export default function LoansScreen() {
         }
         refreshControl={
           <RefreshControl
-            refreshing={loans.isRefetching && !loans.isFetchingNextPage && !loans.isPlaceholderData}
+            refreshing={loans.isRefetching && !loans.isFetchingNextPage}
             onRefresh={() => {
               void loans.refetch();
               void summary.refetch();
@@ -372,6 +344,35 @@ export default function LoansScreen() {
           ))}
         </View>
       </BottomSheet>
+    </View>
+  );
+}
+
+export default function LedgerScreen() {
+  const { colors } = useTheme();
+  const params = useLocalSearchParams<{ f?: string }>();
+  const [view, setView] = useState<'loans' | 'trackers'>('loans');
+  const [handover, setHandover] = useState(params.f);
+  if (params.f !== handover) {
+    setHandover(params.f);
+    if (params.f) setView('loans');
+  }
+  return (
+    <SafeAreaView style={[styles.fill, { backgroundColor: colors.canvas }]} edges={['top']}>
+      <SyncNotice />
+      <View style={{ paddingHorizontal: space.s5, paddingBottom: space.s3 }}>
+        <Header title="Ledger" large />
+        <SegmentedControl
+          label="Ledger view"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'loans', label: 'Loans' },
+            { value: 'trackers', label: 'Trackers' },
+          ]}
+        />
+      </View>
+      {view === 'loans' ? <LoansScreen /> : <TrackerList />}
     </SafeAreaView>
   );
 }

@@ -56,6 +56,7 @@ export function RepaymentForm({ loan, repayment }: Props) {
   const [amount, setAmount] = useState(initial.amount);
   const [paidOn, setPaidOn] = useState(initial.paidOn);
   const [note, setNote] = useState(initial.note);
+  const [originalStamp] = useState(repayment?.updatedAt);
   const [errors, setErrors] = useState<Errors>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [leave, setLeave] = useState<null | (() => void)>(null);
@@ -79,7 +80,7 @@ export function RepaymentForm({ loan, repayment }: Props) {
       if (amount !== initial.amount) changes.amount = amount;
       if (paidOn !== repayment.paidOn) changes.paidOn = paidOn;
       if (trimmed !== repayment.note) changes.note = trimmed;
-      return updateRepayment(loan.id, repayment.id, changes);
+      return updateRepayment(loan.id, repayment.id, changes, originalStamp);
     },
   });
 

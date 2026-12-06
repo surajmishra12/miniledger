@@ -20,7 +20,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="people" options={{ title: 'People' }} />
       {/* An action, not a destination: the bar opens the Add sheet and never navigates here. */}
       <Tabs.Screen name="add" options={{ title: 'Add' }} />
-      <Tabs.Screen name="loans" options={{ title: 'Loans' }} />
+      <Tabs.Screen name="loans" options={{ title: 'Ledger' }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
     </Tabs>
   );

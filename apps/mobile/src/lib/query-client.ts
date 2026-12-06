@@ -32,7 +32,8 @@ export async function invalidateLedger(loanId?: string, personId?: string) {
     queryClient.invalidateQueries({ queryKey: queryKeys.summary }),
     queryClient.invalidateQueries({ queryKey: ['loans'] }),
     queryClient.invalidateQueries({ queryKey: ['people'] }),
-    loanId ? queryClient.invalidateQueries({ queryKey: queryKeys.loan(loanId) }) : null,
-    personId ? queryClient.invalidateQueries({ queryKey: queryKeys.person(personId) }) : null,
+    queryClient.invalidateQueries({ queryKey: ['trackers'] }),
+    queryClient.invalidateQueries({ queryKey: loanId ? queryKeys.loan(loanId) : ['loan'] }),
+    queryClient.invalidateQueries({ queryKey: personId ? queryKeys.person(personId) : ['person'] }),
   ]);
 }

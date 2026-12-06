@@ -2,13 +2,7 @@
  * Add person / Rename (design.md S09, S10): one required Name field. Adding warns about an
  * active person with the same name before creating a second one.
  */
-import {
-  nameKey,
-  peopleListResponseSchema,
-  personDtoSchema,
-  personNameSchema,
-  type PersonDto,
-} from '@miniledger/shared';
+import { nameKey, personNameSchema, type PersonDto } from '@miniledger/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
@@ -16,14 +10,14 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/TextField';
-import { api, ApiError } from '@/lib/api-client';
+import { ApiError } from '@/lib/api-client';
 import { errorCopy, isConnectionProblem, OFFLINE_SAVE_COPY } from '@/lib/error-copy';
 import { newId } from '@/lib/ids';
-import { queryString } from '@/lib/query-string';
 import { useTheme } from '@/theme/theme-provider';
 import { radius, space } from '@/theme/tokens';
 
 import { createPerson, updatePerson } from './api';
+import { readLedger } from './local-store';
 
 type Props =
   | { mode: 'add'; onDone: (person: PersonDto) => void; onCancel: () => void }
@@ -41,12 +35,13 @@ export function PersonNameDialog(props: Props) {
   const [error, setError] = useState<string | null>(null);
   const [duplicate, setDuplicate] = useState<string | null>(null);
   const [personId] = useState(() => newId());
+  const [originalStamp] = useState(props.mode === 'rename' ? props.person.updatedAt : undefined);
 
   const mutation = useMutation({
     mutationFn: (value: string) =>
       props.mode === 'add'
         ? createPerson({ id: personId, name: value })
-        : updatePerson(props.person.id, { name: value }),
+        : updatePerson(props.person.id, { name: value }, originalStamp),
   });
 
   const save = async (confirmedDuplicate = false) => {
@@ -58,11 +53,10 @@ export function PersonNameDialog(props: Props) {
     setError(null);
     try {
       if (props.mode === 'add' && !confirmedDuplicate) {
-        const matches = await api(
-          `/people${queryString({ search: parsed.data })}`,
-          peopleListResponseSchema,
+        const { people } = await readLedger();
+        const same = [...people.values()].find(
+          (p) => !p.archived && nameKey(p.name) === nameKey(parsed.data),
         );
-        const same = matches.items.find((p) => nameKey(p.name) === nameKey(parsed.data));
         if (same) {
           setDuplicate(same.name);
           return;
@@ -73,7 +67,9 @@ export function PersonNameDialog(props: Props) {
       setDuplicate(null);
       if (props.mode === 'add' && e instanceof ApiError && e.code === 'ID_CONFLICT') {
         // An earlier attempt of this dialog already created the person: open it.
-        const existing = await api(`/people/${personId}`, personDtoSchema).catch(() => null);
+        const existing = await readLedger()
+          .then(({ people }) => people.get(personId))
+          .catch(() => null);
         if (existing) {
           props.onDone(existing);
           return;

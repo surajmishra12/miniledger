@@ -1,7 +1,7 @@
 /**
  * Maps API error codes to user-facing copy (design.md §9.4). Never shows server messages or codes.
  */
-import { formatPaise } from '@miniledger/shared';
+import { formatPaise, TrackerRuleError } from '@miniledger/shared';
 
 import { ApiError, NetworkError } from './api-client';
 
@@ -13,6 +13,7 @@ const minutes = (seconds: number | null) => Math.max(1, Math.ceil((seconds ?? 60
 const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 export function errorCopy(error: unknown): string {
+  if (error instanceof TrackerRuleError) return error.message;
   if (error instanceof NetworkError) return CONNECTION_COPY;
   if (!(error instanceof ApiError)) return GENERIC_COPY;
 

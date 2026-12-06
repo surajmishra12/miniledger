@@ -51,6 +51,9 @@ model User {
   loans      Loan[]
   repayments Repayment[]
   sessions   Session[]
+  ledgerChanges LedgerChange[]
+  ledgerOperations LedgerOperation[]
+  paymentTrackers PaymentTracker[]
 
   @@unique([identifierType, identifier])
   @@map("users")
@@ -62,6 +65,7 @@ model Person {
   name       String    @db.VarChar(80)
   nameKey    String    @map("name_key")
   archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+  version    Int       @default(1)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -101,6 +105,7 @@ model Loan {
 
 model Repayment {
   id          String   @id @db.Uuid
+  version     Int      @default(1)
   userId      String   @map("user_id") @db.Uuid
   loanId      String   @map("loan_id") @db.Uuid
   amountPaise BigInt   @map("amount_paise")
@@ -116,6 +121,39 @@ model Repayment {
   @@index([loanId, paidOn(sort: Desc), createdAt(sort: Desc)])
   @@index([userId])
   @@map("repayments")
+}
+
+model LedgerChange {
+  userId   String @map("user_id") @db.Uuid
+  kind     String
+  entityId String @map("entity_id") @db.Uuid
+  revision BigInt @default(autoincrement())
+  data     Json?
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, kind, entityId])
+  @@index([userId, revision])
+  @@map("ledger_changes")
+}
+
+model LedgerOperation {
+  userId String @map("user_id") @db.Uuid
+  id     String @db.Uuid
+  digest String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, id])
+  @@map("ledger_operations")
+}
+
+model PaymentTracker {
+  id       String @id @db.Uuid
+  userId   String @map("user_id") @db.Uuid
+  snapshot Json
+  user     User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("payment_trackers")
 }
 
 model OtpChallenge {

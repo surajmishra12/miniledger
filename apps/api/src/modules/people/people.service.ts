@@ -58,8 +58,9 @@ async function queryPeople(db: Db, userId: string, filter: Prisma.Sql): Promise<
   return rows.map(toPersonDto);
 }
 
-export function createPeopleService(ctx: AppContext) {
-  const { prisma, clock } = ctx;
+export function createPeopleService(ctx: AppContext, transaction?: Prisma.TransactionClient) {
+  const { clock } = ctx;
+  const prisma = transaction ?? ctx.prisma;
 
   async function list(userId: string, query: PeopleListQuery): Promise<PersonDto[]> {
     const archived = query.archived

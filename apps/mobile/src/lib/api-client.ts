@@ -58,6 +58,7 @@ type RequestOptions = {
   body?: unknown;
   /** Public endpoints (sign-in) skip the bearer token. */
   auth?: boolean;
+  expectedUserId?: string;
 };
 
 async function send(path: string, options: RequestOptions, token?: string): Promise<Response> {
@@ -135,10 +136,11 @@ async function refreshAccessToken(): Promise<string> {
       });
       if (!response.ok) {
         const error = await toApiError(response);
-        if (error.code === 'REFRESH_TOKEN_INVALID') await endSession();
+        if (error.code === 'REFRESH_TOKEN_INVALID' && session === current) await endSession();
         throw error;
       }
       const pair = tokenPairDtoSchema.parse(await response.json());
+      if (session !== current) throw new ApiError(401, 'UNAUTHENTICATED', 'Session changed');
       session = { userId: current.userId, ...pair };
       await saveSession(session);
       return pair.accessToken;
@@ -163,15 +165,31 @@ export async function api<S extends z.ZodType>(
   options: RequestOptions = {},
 ): Promise<z.output<S>> {
   const useAuth = options.auth !== false;
-  let response = await send(path, options, useAuth ? await currentAccessToken() : undefined);
+  const owner = useAuth ? session?.userId : undefined;
+  const assertOwner = () => {
+    if (
+      useAuth &&
+      (session?.userId !== owner || (options.expectedUserId && owner !== options.expectedUserId))
+    ) {
+      throw new ApiError(401, 'UNAUTHENTICATED', 'Session changed');
+    }
+  };
+  assertOwner();
+  const token = useAuth ? await currentAccessToken() : undefined;
+  assertOwner();
+  let response = await send(path, options, token);
 
   if (response.status === 401 && useAuth) {
     const error = await toApiError(response);
     if (error.code !== 'UNAUTHENTICATED') throw error;
     // Same request (and same client ID) after one refresh (architecture.md §9.2).
-    response = await send(path, options, await refreshAccessToken());
+    assertOwner();
+    const refreshed = await refreshAccessToken();
+    assertOwner();
+    response = await send(path, options, refreshed);
   }
 
+  assertOwner();
   if (!response.ok) throw await toApiError(response);
   if (response.status === 204 || schema === null) return undefined as z.output<S>;
   return schema.parse(await response.json());

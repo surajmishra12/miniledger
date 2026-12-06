@@ -32,7 +32,6 @@ import { LoanFinancials } from '@/features/ledger/LoanFinancials';
 import { RECEIPT_COPY } from '@/features/receipts/capture';
 import { useSavedReceipt } from '@/features/receipts/hooks';
 import { ReceiptAttach } from '@/features/receipts/ReceiptAttach';
-import { deleteLoanReceipts } from '@/features/receipts/storage';
 import { ApiError } from '@/lib/api-client';
 import { errorCopy } from '@/lib/error-copy';
 import { formatDateLong } from '@/lib/format';
@@ -162,11 +161,7 @@ export default function LoanDetailScreen() {
     setCelebrate(outstandingNow === 0 && (lastOutstanding ?? 0) > 0);
   }
 
-  // A loan that no longer exists takes its device-only receipt with it (§8).
   const missing = loan.error instanceof ApiError && loan.error.code === 'NOT_FOUND';
-  useEffect(() => {
-    if (missing && user) deleteLoanReceipts(user.id, id);
-  }, [missing, user, id]);
 
   const settle = useMutation({ mutationFn: () => settleLoan(id) });
   const remove = useMutation({ mutationFn: () => deleteLoan(id) });
@@ -232,7 +227,6 @@ export default function LoanDetailScreen() {
     try {
       await remove.mutateAsync();
       setDialog(null);
-      if (user) deleteLoanReceipts(user.id, data.id);
       queryClient.removeQueries({ queryKey: queryKeys.loan(data.id) });
       await invalidateLedger(undefined, data.person.id);
       router.back();

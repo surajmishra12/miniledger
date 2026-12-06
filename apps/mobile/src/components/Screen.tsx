@@ -10,6 +10,7 @@ import {
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme/theme-provider';
+import { SyncNotice } from '@/features/ledger/SyncNotice';
 import { space } from '@/theme/tokens';
 
 import { ConnectingNotice } from './ConnectingNotice';
@@ -63,6 +64,7 @@ export function Screen({
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.canvas }]} edges={edges}>
       <KeyboardAvoidingView style={styles.fill} behavior="padding">
         <ConnectingNotice />
+        <SyncNotice />
         {body}
         {footer ? (
           <View style={[styles.footer, { backgroundColor: colors.canvas }]}>{footer}</View>

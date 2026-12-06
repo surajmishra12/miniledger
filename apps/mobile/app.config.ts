@@ -24,7 +24,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   icon: './assets/brand/icon.png',
   scheme: 'miniledger',
   // Android colorPrimary (recents/task tint) = brandPrimary (design.md §2.1).
-  primaryColor: '#B4472B',
+  primaryColor: '#18181A',
   // Light / Dark / Use device setting (design.md §2.4); the in-app preference overrides it.
   userInterfaceStyle: 'automatic',
   android: {
@@ -33,7 +33,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     allowBackup: false,
     adaptiveIcon: {
       // Cream background behind the logo mark (design.md §1.2).
-      backgroundColor: '#FDFBF7',
+      backgroundColor: '#F4F4F5',
       // 432×432 (108dp @ xxxhdpi) with the mark inside the 66dp safe zone.
       foregroundImage: './assets/brand/adaptive-foreground.png',
       // monochromeImage: add './assets/brand/adaptive-monochrome.png' when the themed-icon asset exists.
@@ -57,14 +57,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-splash-screen',
       {
-        backgroundColor: '#FAF7F2',
+        backgroundColor: '#F4F4F5',
         image: './assets/brand/mark.png',
         imageWidth: 120,
         // Onyx canvas with the full-colour mark, no brown wash (design.md §6.1 S01).
-        dark: { backgroundColor: '#0B0B0C', image: './assets/brand/mark.png' },
+        dark: { backgroundColor: '#0C0C0D', image: './assets/brand/mark.png' },
       },
     ],
     'expo-secure-store',
+    ['expo-sqlite', { useSQLCipher: true }],
     // Applies userInterfaceStyle and the root background on Android.
     'expo-system-ui',
     '@react-native-community/datetimepicker',

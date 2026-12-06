@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { ConnectingNotice } from '@/components/ConnectingNotice';
+import { SyncNotice } from '@/features/ledger/SyncNotice';
 import { EmptyState } from '@/components/EmptyState';
 import { InlineNotice } from '@/components/InlineNotice';
 import { PersonRow } from '@/components/PersonRow';
@@ -108,6 +109,7 @@ export default function PeopleScreen() {
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.canvas }]} edges={['top']}>
       <ConnectingNotice />
+      <SyncNotice />
       <FlatList
         ref={list}
         data={rows}

@@ -1,5 +1,5 @@
 /**
- * Five-slot bottom bar (design.md §5.1): Home · People · Add · Loans · Settings.
+ * Home, People, Add, Ledger and Settings.
  * The active destination sits on a sliding brandSubtle pill; Add is a raised action that opens
  * the S14 sheet and turns its plus into × while the sheet is open.
  */
@@ -27,6 +27,7 @@ import { durations, pressScale, spring } from '@/theme/motion';
 import { useTheme } from '@/theme/theme-provider';
 
 import { AppText } from './AppText';
+import { GlassMaterial } from './GlassMaterial';
 
 const ICONS: Record<string, LucideIcon> = {
   index: House,
@@ -62,13 +63,13 @@ function AddButton() {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={sheet.visible ? 'Close' : 'Add loan'}
+      accessibilityLabel={sheet.visible ? 'Close' : 'Add'}
       onPress={() => (sheet.visible ? sheet.close() : sheet.open())}
       onPressIn={() => {
         if (!reduceMotion) scale.set(withTiming(pressScale.add, { duration: durations.pressIn }));
       }}
       onPressOut={() => {
-        scale.set(withTiming(1, { duration: durations.pressOut }));
+        if (!reduceMotion) scale.set(withTiming(1, { duration: durations.pressOut }));
       }}
       style={styles.slot}
     >
@@ -79,7 +80,12 @@ function AddButton() {
           <Plus size={26} color={colors.onBrand} strokeWidth={2.25} />
         </Animated.View>
       </Animated.View>
-      <AppText variant="overline" color="textSecondary" style={styles.addLabel}>
+      <AppText
+        variant="overline"
+        color="textSecondary"
+        maxFontSizeMultiplier={1.25}
+        style={styles.addLabel}
+      >
         Add
       </AppText>
     </Pressable>
@@ -93,92 +99,100 @@ export function BottomTabBar({
   navigateToTab,
   insets,
 }: BottomTabBarProps) {
-  const { colors, shadow, scheme, reduceMotion } = useTheme();
+  const { colors, shadow, reduceMotion } = useTheme();
   const [width, setWidth] = useState(0);
   const slot = width / state.routes.length;
   const pillX = useSharedValue(0);
   const ready = width > 0;
+  const pillWidth = Math.min(PILL_WIDTH, Math.max(0, slot - 4));
 
   useEffect(() => {
     if (!ready) return;
-    const target = state.index * slot + (slot - PILL_WIDTH) / 2;
+    const target = state.index * slot + (slot - pillWidth) / 2;
     pillX.set(reduceMotion ? target : withSpring(target, spring));
-  }, [state.index, slot, ready, reduceMotion, pillX]);
+  }, [state.index, slot, pillWidth, ready, reduceMotion, pillX]);
 
   const pill = useAnimatedStyle(() => ({ transform: [{ translateX: pillX.get() }] }));
   const focusedName = state.routes[state.index]?.name;
 
   return (
     <View
-      onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
       style={[
-        styles.bar,
-        {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.outline,
-          paddingBottom: insets.bottom,
-          height: BAR_HEIGHT + insets.bottom,
-        },
-        scheme === 'light' ? shadow('s2up') : null,
+        styles.frame,
+        { paddingBottom: Math.max(8, insets.bottom), backgroundColor: colors.canvas },
       ]}
     >
-      {ready && focusedName !== 'add' ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.pill, { backgroundColor: colors.brandSubtle }, pill]}
-        />
-      ) : null}
-      <View role="tablist" style={styles.row}>
-        {state.routes.map((route, index) => {
-          if (route.name === 'add') return <AddButton key={route.key} />;
-          const focused = index === state.index;
-          const options = descriptors[route.key]?.options;
-          const label = options?.title ?? route.name;
-          const Icon = ICONS[route.name] ?? House;
-          const color = focused ? colors.brandPrimary : colors.textSecondary;
-          return (
-            <Pressable
-              key={route.key}
-              role="tab"
-              accessibilityRole="tab"
-              accessibilityLabel={label}
-              accessibilityState={{ selected: focused }}
-              onPress={() => {
-                const event = emitter.emit({
-                  type: 'tabPress',
-                  target: route.key,
-                  canPreventDefault: true,
-                });
-                if (!focused && !event.defaultPrevented) {
-                  haptics.selection();
-                  navigateToTab(route.key);
-                }
-              }}
-              onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
-              style={styles.slot}
-            >
-              <View style={styles.iconBox}>
-                <Icon size={22} color={color} strokeWidth={focused ? 2.1 : 1.75} />
-              </View>
-              <AppText
-                variant="overline"
-                weight={focused ? '700' : '600'}
-                color={focused ? 'brandPrimary' : 'textSecondary'}
-                style={styles.label}
-                numberOfLines={1}
+      <View
+        onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
+        style={[
+          styles.bar,
+          {
+            height: BAR_HEIGHT,
+          },
+          shadow('s2'),
+        ]}
+      >
+        <GlassMaterial radius={BAR_HEIGHT / 2} />
+        {ready && focusedName !== 'add' ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.pill, { backgroundColor: colors.brandSubtle, width: pillWidth }, pill]}
+          />
+        ) : null}
+        <View role="tablist" style={styles.row}>
+          {state.routes.map((route, index) => {
+            if (route.name === 'add') return <AddButton key={route.key} />;
+            const focused = index === state.index;
+            const options = descriptors[route.key]?.options;
+            const label = options?.title ?? route.name;
+            const Icon = ICONS[route.name] ?? House;
+            const color = focused ? colors.brandPrimary : colors.textSecondary;
+            return (
+              <Pressable
+                key={route.key}
+                role="tab"
+                accessibilityRole="tab"
+                accessibilityLabel={label}
+                accessibilityState={{ selected: focused }}
+                onPress={() => {
+                  const event = emitter.emit({
+                    type: 'tabPress',
+                    target: route.key,
+                    canPreventDefault: true,
+                  });
+                  if (!focused && !event.defaultPrevented) {
+                    haptics.selection();
+                    navigateToTab(route.key);
+                  }
+                }}
+                onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
+                style={styles.slot}
               >
-                {label}
-              </AppText>
-            </Pressable>
-          );
-        })}
+                <View style={styles.iconBox}>
+                  <Icon size={22} color={color} strokeWidth={focused ? 2.1 : 1.75} />
+                </View>
+                <AppText
+                  variant="overline"
+                  weight={focused ? '700' : '600'}
+                  color={focused ? 'brandPrimary' : 'textSecondary'}
+                  style={styles.label}
+                  maxFontSizeMultiplier={1.25}
+                  numberOfLines={1}
+                >
+                  {label}
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { borderTopWidth: StyleSheet.hairlineWidth * 2 },
+  frame: { paddingHorizontal: 12, paddingTop: 7 },
+  bar: { borderRadius: BAR_HEIGHT / 2 },
   row: { flexDirection: 'row', height: BAR_HEIGHT },
   slot: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
   iconBox: {
@@ -202,7 +216,7 @@ const styles = StyleSheet.create({
     borderRadius: ADD_SIZE / 2,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: -20,
+    marginTop: -14,
   },
   addLabel: { letterSpacing: 0.2, marginTop: 2 },
 });

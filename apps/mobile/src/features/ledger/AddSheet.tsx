@@ -3,7 +3,13 @@
  * already open (design.md S14, S06). Opened from the bottom-bar Add button and empty states.
  */
 import { router } from 'expo-router';
-import { ArrowDownLeft, ArrowUpRight, ChevronRight, type LucideIcon } from 'lucide-react-native';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  ChevronRight,
+  ListChecks,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -33,7 +39,7 @@ function Option({
   onPress,
 }: {
   icon: LucideIcon;
-  tone: 'lent' | 'borrowed';
+  tone: 'lent' | 'borrowed' | 'neutral';
   title: string;
   body: string;
   onPress: () => void;
@@ -92,6 +98,16 @@ export function AddSheetProvider({ children }: { children: ReactNode }) {
             title="I borrowed money"
             body="You owe someone"
             onPress={() => choose('BORROWED')}
+          />
+          <Option
+            icon={ListChecks}
+            tone="neutral"
+            title="New tracker"
+            body="Track installments toward a total"
+            onPress={() => {
+              close();
+              router.push('/trackers/new');
+            }}
           />
         </View>
       </BottomSheet>

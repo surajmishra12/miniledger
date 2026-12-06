@@ -18,7 +18,7 @@ MiniLedger is a **personal recordkeeping app**, not a payment or lending platfor
 4. **All money is exact integer paise.** `LENT` and `BORROWED` are never netted. `totalLent`, `totalRepaid` and `overdueAmount` keep the PRD meanings (lent loans only).
 5. **PostgreSQL is the source of truth** for users, people, loans, repayments, OTP challenges and sessions. Every financial write is transactional, serialized per loan, and safe to retry.
 6. **Receipts are strictly device-local.** No receipt bytes, paths, identifiers or photo metadata reach the backend.
-7. **No offline ledger reads or writes in V1.** Only local receipts are available offline.
+7. **Local ledger with automatic sync.** After the first online sign-in and completed sync, the device can read and edit the ledger offline. See [the sync contract](#local-ledger-and-sync).
 8. **Hard deletes everywhere.** No soft-delete columns, no undo.
 9. **Terminology:** `person` / `people` everywhere in code, API and UI (see PRD §0).
 10. **No background jobs.** Housekeeping runs inline in the requests that create the data (§7.2).
@@ -63,7 +63,7 @@ MiniLedger is a **personal recordkeeping app**, not a payment or lending platfor
 |---|---|---|
 | Mobile | React Native + Expo + TypeScript; Expo Router | Android app, navigation, native behaviors |
 | UI | React Native components, `react-native-svg`, `lucide-react-native` | Semantic components consuming `design.md` tokens; no web UI framework |
-| Server state | TanStack Query | In-memory cache and invalidation; **no persisted cache, no offline mutation queue** |
+| Ledger state | SQLCipher and TanStack Query | Account-scoped confirmed records, durable pending operations, and in-memory read projections |
 | Local UI state | React state / context | Theme, forms; no global state library |
 | Forms | Component state + Zod (schemas from `packages/shared`) | Same validation rules and messages as the API |
 | IDs on device | `expo-crypto` `randomUUID()` | Client-generated IDs for new records (§5.1) |
@@ -949,6 +949,16 @@ These support the decisions above; they do not authorize scope changes. Re-check
 - [Google Play account deletion requirements](https://support.google.com/googleplay/android-developer/answer/13327111).
 
 ---
+
+## Local ledger and sync
+
+The mobile app stores an account snapshot and its pending queue together with one atomic write to a SQLCipher database. Android Keystore protects the device database key through SecureStore. Read projections derive balances, summaries, and status from the confirmed rows with pending operations applied locally. Receipts remain device-local and are cleaned up when a server tombstone confirms loan deletion.
+
+`POST /v1/ledger-sync/operations` authenticates each operation. An operation ID and payload digest are recorded in the same PostgreSQL transaction as the update. Replay with the same payload succeeds, while a different payload with the same ID returns a conflict. Existing loan, person, and repayment rules also apply to synced operations. Version checks protect edits and deletes from overwriting changes on another device.
+
+`GET /v1/ledger-sync/changes?after=<revision>` returns up to 200 account-scoped entity revisions or tombstones. A trigger publishes changes from both the sync API and the existing API routes. The mobile app saves the resulting cursor and clears acknowledged operations in the same local write. A rejected operation remains available for review.
+
+Trackers use integer paise and a versioned snapshot. Payment, refund, correction, void, agreed amount, and archive events are appended to its history. Shared functions apply the same tracker rules on the device and server.
 
 ## 17. Changelog
 

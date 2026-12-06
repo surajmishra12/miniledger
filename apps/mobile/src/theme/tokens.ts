@@ -1,5 +1,5 @@
 /**
- * Design tokens copied exactly from design.md §2–§4.
+ * Monochrome surfaces, semantic status colors and shared typography.
  * Components consume these semantic names; raw hex values never appear in screens.
  */
 
@@ -13,6 +13,9 @@ export type ColorTokens = {
   textTertiary: string;
   outline: string;
   outlineStrong: string;
+  glass: string;
+  glassRim: string;
+  glassHighlight: string;
   heroSurface: string;
   /** Lighter top-left and deeper bottom-right stops of the card's tonal shading. */
   heroTop: string;
@@ -45,33 +48,35 @@ export type ColorTokens = {
   onViewer: string;
 };
 
-/** Terracotta & Cream (design.md §2.1). */
 export const lightColors: ColorTokens = {
-  canvas: '#FAF7F2',
+  canvas: '#F4F4F5',
   surface: '#FFFFFF',
-  surfaceMuted: '#F3EDE5',
+  surfaceMuted: '#EAEAEC',
   surfaceRaised: '#FFFFFF',
-  textPrimary: '#2A1B17',
-  textSecondary: '#6B5A53',
-  textTertiary: '#8C7B73',
-  outline: '#E6DCD2',
-  outlineStrong: '#A08F86',
-  heroSurface: '#3B2218',
-  heroTop: '#4D2E22',
-  heroBottom: '#311B13',
-  onHero: '#FFF8EF',
-  onHeroMuted: '#E3CBBE',
+  textPrimary: '#141415',
+  textSecondary: '#525254',
+  textTertiary: '#656569',
+  outline: '#DADADC',
+  outlineStrong: '#858589',
+  glass: 'rgba(252, 252, 253, 0.90)',
+  glassRim: 'rgba(30, 30, 31, 0.17)',
+  glassHighlight: 'rgba(255, 255, 255, 0.94)',
+  heroSurface: '#1B1B1D',
+  heroTop: '#29292B',
+  heroBottom: '#151516',
+  onHero: '#FFFFFF',
+  onHeroMuted: '#CBCBCD',
   heroPositive: '#7FCB98',
   heroAlert: '#FF8A7A',
-  brandPrimary: '#B4472B',
-  brandPressed: '#963821',
+  brandPrimary: '#18181A',
+  brandPressed: '#39393C',
   onBrand: '#FFFFFF',
-  brandSubtle: '#FBEAE3',
-  focusRing: '#B4472B',
+  brandSubtle: '#E4E4E7',
+  focusRing: '#1C1C1E',
   lentText: '#2E7048',
   lentSurface: '#E7F3EB',
-  borrowedText: '#A6405C',
-  borrowedSurface: '#FBEDF1',
+  borrowedText: '#525254',
+  borrowedSurface: '#EEEEEF',
   successText: '#2F6B45',
   successSurface: '#E8F3EB',
   warningText: '#8A5710',
@@ -80,36 +85,38 @@ export const lightColors: ColorTokens = {
   dangerSurface: '#FDECEF',
   scrim: 'rgba(0, 0, 0, 0.48)',
   viewerCanvas: '#000000',
-  onViewer: '#F5F0EB',
+  onViewer: '#F5F5F5',
 };
 
-/** Onyx & Ember (design.md §2.2) — neutral black surfaces, ember accents, the logo-cream summary card. */
 export const darkColors: ColorTokens = {
-  canvas: '#0B0B0C',
-  surface: '#161618',
-  surfaceMuted: '#1F1F22',
-  surfaceRaised: '#27272B',
-  textPrimary: '#F5F0EB',
-  textSecondary: '#BFB8B2',
-  textTertiary: '#948D88',
-  outline: '#2F2F33',
-  outlineStrong: '#6B6663',
-  heroSurface: '#F3E6D2',
-  heroTop: '#FBF2E4',
-  heroBottom: '#EAD9C0',
-  onHero: '#2A1B17',
-  onHeroMuted: '#6B5243',
+  canvas: '#0C0C0D',
+  surface: '#171718',
+  surfaceMuted: '#222224',
+  surfaceRaised: '#29292B',
+  textPrimary: '#F5F5F6',
+  textSecondary: '#BEBEC2',
+  textTertiary: '#A2A2A7',
+  outline: '#343436',
+  outlineStrong: '#77777B',
+  glass: 'rgba(37, 37, 39, 0.91)',
+  glassRim: 'rgba(255, 255, 255, 0.22)',
+  glassHighlight: 'rgba(255, 255, 255, 0.14)',
+  heroSurface: '#EDEDEE',
+  heroTop: '#F5F5F5',
+  heroBottom: '#DEDEE1',
+  onHero: '#171718',
+  onHeroMuted: '#48484B',
   heroPositive: '#2E7048',
   heroAlert: '#B3203F',
-  brandPrimary: '#F08A65',
-  brandPressed: '#E07450',
-  onBrand: '#2A0F07',
-  brandSubtle: '#221916',
-  focusRing: '#F08A65',
+  brandPrimary: '#F4F4F5',
+  brandPressed: '#D9D9DC',
+  onBrand: '#18181A',
+  brandSubtle: '#3E3E42',
+  focusRing: '#F4F4F5',
   lentText: '#7FCB98',
   lentSurface: '#13211A',
-  borrowedText: '#EBA3B5',
-  borrowedSurface: '#261619',
+  borrowedText: '#C7C7CB',
+  borrowedSurface: '#252527',
   successText: '#7FCB98',
   successSurface: '#13211A',
   warningText: '#F2C46B',
@@ -118,7 +125,7 @@ export const darkColors: ColorTokens = {
   dangerSurface: '#2C1318',
   scrim: 'rgba(0, 0, 0, 0.68)',
   viewerCanvas: '#000000',
-  onViewer: '#F5F0EB',
+  onViewer: '#F5F5F5',
 };
 
 /** Spacing and radii in dp (design.md §4). */
@@ -181,7 +188,7 @@ export const typography: Record<
  * Two-layer warm shadows (design.md §2.6), light mode only. Ink is espresso #2A1B17.
  * S2-up lifts the bottom bar off the content above it.
  */
-const ink = (alpha: number) => `rgba(42, 27, 23, ${alpha})`;
+const ink = (alpha: number) => `rgba(0, 0, 0, ${alpha})`;
 export const shadowRecipes = {
   s1: `0px 1px 2px ${ink(0.04)}, 0px 2px 8px ${ink(0.04)}`,
   s2: `0px 2px 6px ${ink(0.06)}, 0px 10px 24px ${ink(0.1)}`,

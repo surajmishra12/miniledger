@@ -15,6 +15,7 @@ import { Screen } from '@/components/Screen';
 import { deleteAccount, requestDeletionCode } from '@/features/auth/api';
 import { OtpVerification } from '@/features/auth/OtpVerification';
 import { useSession } from '@/features/auth/session';
+import { eraseLedger } from '@/features/ledger/local-store';
 import { deleteUserReceipts } from '@/features/receipts/storage';
 import { errorCopy } from '@/lib/error-copy';
 import { space } from '@/theme/tokens';
@@ -48,8 +49,14 @@ export default function DeleteAccountScreen() {
           subtitle={`Enter the code sent to ${challenge.maskedDestination} to permanently delete your account.`}
           onVerify={async (challengeId, code) => {
             await deleteAccount({ challengeId, code });
-            if (user) deleteUserReceipts(user.id);
-            await forgetAccount('Your account was deleted.');
+            try {
+              if (user) {
+                deleteUserReceipts(user.id);
+                await eraseLedger(user.id);
+              }
+            } finally {
+              await forgetAccount('Your account was deleted.');
+            }
           }}
           onResend={requestDeletionCode}
           onCancel={() => router.back()}

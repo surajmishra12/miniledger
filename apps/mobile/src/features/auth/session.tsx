@@ -23,6 +23,12 @@ import {
 import { deviceTimeZone } from '@/lib/format';
 import { queryClient, queryKeys } from '@/lib/query-client';
 import { clearSession, loadSession, saveSession } from '@/lib/session-store';
+import {
+  closeLedger,
+  openLedger,
+  saveLedgerProfile,
+  startLedgerSync,
+} from '@/features/ledger/local-store';
 
 export type SessionStatus = 'loading' | 'signedOut' | 'signedIn' | 'offline';
 
@@ -57,7 +63,13 @@ async function restore(): Promise<{ status: SessionStatus; user: UserDto | null 
   if (!stored) return { status: 'signedOut', user: null };
   setApiSession(stored);
   try {
-    const user = await api('/me', userDtoSchema);
+    const cached = await openLedger(stored.userId);
+    if (cached) {
+      queryClient.setQueryData(queryKeys.me, cached);
+      return { status: 'signedIn', user: cached };
+    }
+    const user = await api('/me', userDtoSchema, { expectedUserId: stored.userId });
+    await openLedger(user.id, user);
     queryClient.setQueryData(queryKeys.me, user);
     syncTimezone(user);
     return { status: 'signedIn', user };
@@ -85,6 +97,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     setSessionEndedHandler(() => {
+      closeLedger();
       queryClient.clear();
       setState({ status: 'signedOut', user: null });
     });
@@ -97,6 +110,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (state.status === 'signedIn') return startLedgerSync();
+  }, [state.status]);
+
   const retry = useCallback(() => {
     setState({ status: 'loading', user: null });
     void restore().then(setState);
@@ -104,6 +121,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(async (response: VerifyResponse) => {
     const stored = { userId: response.user.id, ...response.tokens };
+    await openLedger(stored.userId, response.user);
     await saveSession(stored);
     setApiSession(stored);
     queryClient.clear();
@@ -115,6 +133,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const forgetAccount = useCallback(async (message?: string) => {
     setApiSession(null);
+    closeLedger();
     await clearSession();
     queryClient.clear();
     setNotice(message ?? null);
@@ -123,6 +142,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const updateUser = useCallback((user: UserDto) => {
     queryClient.setQueryData(queryKeys.me, user);
+    void saveLedgerProfile(user).catch(() => undefined);
     setState((current) => (current.status === 'signedIn' ? { ...current, user } : current));
   }, []);
 
