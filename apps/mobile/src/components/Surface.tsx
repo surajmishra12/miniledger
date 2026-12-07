@@ -4,17 +4,12 @@ import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { useTheme } from '@/theme/theme-provider';
 import { radius } from '@/theme/tokens';
 
-/** Level-1 surface: white/charcoal, hairline outline, S1 shadow in light (design.md §2.6). */
+/** Solid outlined container for a section or group of controls. */
 export function Surface({ children, style }: { children: ReactNode; style?: ViewStyle }) {
-  const { colors, shadow } = useTheme();
+  const { colors } = useTheme();
   return (
     <View
-      style={[
-        styles.box,
-        { backgroundColor: colors.surface, borderColor: colors.outline },
-        shadow('s1'),
-        style,
-      ]}
+      style={[styles.box, { backgroundColor: colors.surface, borderColor: colors.outline }, style]}
     >
       {children}
     </View>

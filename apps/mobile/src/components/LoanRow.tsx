@@ -5,12 +5,11 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { dueStatus } from '@/lib/format';
 import { loanReminder, shareReminder } from '@/lib/remind';
-import { pressScale } from '@/theme/motion';
 import { useTheme } from '@/theme/theme-provider';
 import { MIN_TOUCH_TARGET, space, type ColorTokens } from '@/theme/tokens';
 
 import { AppText } from './AppText';
-import { Avatar } from './Avatar';
+import { IconBadge } from './IconBadge';
 import { Tappable } from './Tappable';
 
 type Props = {
@@ -21,6 +20,9 @@ type Props = {
   showPerson?: boolean;
   /** Inline Remind on overdue money you lent (Home). */
   remind?: boolean;
+  /** The long Ledger list uses text for direction and a single hairline between entries. */
+  compact?: boolean;
+  separated?: boolean;
 };
 
 const TONE_TEXT: Record<ReturnType<typeof dueStatus>['tone'], keyof ColorTokens> = {
@@ -30,61 +32,27 @@ const TONE_TEXT: Record<ReturnType<typeof dueStatus>['tone'], keyof ColorTokens>
   neutral: 'textSecondary',
 };
 
-/** 18dp arrow badge: green ↗ money coming to you, rose ↙ money you owe. */
-function DirectionBadge({ lent, size = 18 }: { lent: boolean; size?: number }) {
-  const { colors } = useTheme();
-  const Icon = lent ? ArrowUpRight : ArrowDownLeft;
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        borderWidth: size > 20 ? 0 : 2,
-        borderColor: colors.surface,
-        backgroundColor: colors[lent ? 'lentSurface' : 'borrowedSurface'],
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <Icon
-        size={Math.round(size * 0.55)}
-        color={colors[lent ? 'lentText' : 'borrowedText']}
-        strokeWidth={2.75}
-      />
-    </View>
-  );
-}
-
-/**
- * One loan in a list (design.md S04, S05 v2): who and which way, one status line, and the
- * remaining amount in ink. Colour appears only on the small direction badge, the status line
- * and the 3dp rail on overdue / due-soon rows. Repaid rows recede.
- */
+/** The borrower or lender, payment direction, due status, and balance. */
 export const LoanRow = memo(function LoanRow({
   loan,
   onPress,
   showPerson = true,
   remind = false,
+  compact = false,
+  separated = false,
 }: Props) {
-  const { colors } = useTheme();
+  const { colors, ripple } = useTheme();
   const lent = loan.direction === 'LENT';
   const status = dueStatus(loan);
   const repaid = loan.repaymentStatus === 'REPAID';
   const partial = loan.repaymentStatus === 'PARTIAL';
   const canRemind = remind && lent && loan.isOverdue;
-  const rail =
-    status.tone === 'danger'
-      ? colors.dangerText
-      : status.tone === 'warning'
-        ? colors.warningText
-        : null;
+  const balance = formatPaise(repaid ? loan.principalPaise : loan.outstandingPaise);
 
   const title = showPerson
     ? loan.person.name
-    : `${lent ? 'Lent' : 'Borrowed'} ${formatPaise(loan.principalPaise)}`;
-  const statusLine =
-    showPerson && !lent && !repaid ? `You owe · ${status.label.toLowerCase()}` : status.label;
+    : `${lent ? 'Lent' : 'Borrowed'} ${repaid ? balance : formatPaise(loan.principalPaise)}`;
+  const statusLine = showPerson ? `${lent ? 'Lent' : 'Borrowed'} · ${status.label}` : status.label;
 
   return (
     <Tappable
@@ -92,29 +60,27 @@ export const LoanRow = memo(function LoanRow({
       accessibilityLabel={[
         showPerson ? loan.person.name : null,
         lent ? 'lent' : 'borrowed',
-        repaid
-          ? `${formatPaise(loan.principalPaise)}, repaid`
-          : `remaining ${formatPaise(loan.outstandingPaise)}`,
+        repaid ? `${balance}, repaid` : `remaining ${balance}`,
         repaid ? null : status.label,
       ]
         .filter(Boolean)
         .join(', ')}
       onPress={() => onPress(loan)}
-      ripple
-      scaleTo={pressScale.row}
-      style={styles.row}
+      style={[
+        styles.row,
+        compact && styles.compact,
+        separated && {
+          borderBottomColor: colors.outline,
+          borderBottomWidth: StyleSheet.hairlineWidth,
+        },
+      ]}
     >
-      {rail ? <View style={[styles.rail, { backgroundColor: rail }]} /> : null}
-      {showPerson ? (
-        <View>
-          <Avatar name={loan.person.name} muted={repaid} />
-          <View style={styles.badge}>
-            <DirectionBadge lent={lent} />
-          </View>
-        </View>
-      ) : (
-        <DirectionBadge lent={lent} size={36} />
-      )}
+      {!compact ? (
+        <IconBadge
+          icon={lent ? ArrowUpRight : ArrowDownLeft}
+          tone={repaid ? 'neutral' : lent ? 'lent' : 'borrowed'}
+        />
+      ) : null}
       <View style={styles.middle}>
         <AppText
           variant="rowTitle"
@@ -124,7 +90,7 @@ export const LoanRow = memo(function LoanRow({
         >
           {title}
         </AppText>
-        <AppText variant="secondary" color={TONE_TEXT[status.tone]} numberOfLines={1}>
+        <AppText variant="secondary" color={TONE_TEXT[status.tone]} numberOfLines={2}>
           {statusLine}
         </AppText>
       </View>
@@ -135,9 +101,10 @@ export const LoanRow = memo(function LoanRow({
             variant="rowTitle"
             weight="700"
             tabular
+            align="right"
             color={repaid ? 'textTertiary' : 'textPrimary'}
           >
-            {formatPaise(repaid ? loan.principalPaise : loan.outstandingPaise)}
+            {balance}
           </AppText>
         )}
         {canRemind ? (
@@ -145,7 +112,7 @@ export const LoanRow = memo(function LoanRow({
             accessibilityRole="button"
             accessibilityLabel={`Remind ${loan.person.name}`}
             accessibilityHint="Opens your apps to send a reminder message"
-            hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
+            android_ripple={{ color: ripple }}
             onPress={() => void shareReminder(loanReminder(loan))}
             style={({ pressed }) => [styles.remind, pressed && { opacity: 0.6 }]}
           >
@@ -176,9 +143,8 @@ const styles = StyleSheet.create({
     paddingVertical: space.s3,
     minHeight: 72,
   },
-  rail: { position: 'absolute', left: 0, top: 10, bottom: 10, width: 3, borderRadius: 2 },
-  badge: { position: 'absolute', right: -3, bottom: -3 },
+  compact: { paddingHorizontal: space.s2 },
   middle: { flex: 1, gap: 2 },
-  right: { alignItems: 'flex-end', gap: 2 },
-  remind: { minHeight: MIN_TOUCH_TARGET / 2, justifyContent: 'center' },
+  right: { alignItems: 'flex-end', gap: 2, flexShrink: 1, maxWidth: '40%' },
+  remind: { minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' },
 });

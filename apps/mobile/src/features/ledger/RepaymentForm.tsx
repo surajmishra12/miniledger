@@ -12,7 +12,7 @@ import {
   type RepaymentDto,
 } from '@miniledger/shared';
 import { useMutation } from '@tanstack/react-query';
-import { router, usePreventRemove } from 'expo-router';
+import { usePreventRemove, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -41,6 +41,7 @@ type Props = { loan: LoanDetailDto; repayment?: RepaymentDto };
 type Errors = Partial<Record<'amount' | 'paidOn' | 'note', string>>;
 
 export function RepaymentForm({ loan, repayment }: Props) {
+  const router = useRouter();
   const snackbar = useSnackbar();
   const editing = !!repayment;
   const lent = loan.direction === 'LENT';

@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { EmptyState } from '@/components/EmptyState';
 import { Header } from '@/components/Header';
@@ -8,6 +8,7 @@ import { RepaymentForm } from '@/features/ledger/RepaymentForm';
 
 /** S08 Edit repayment. */
 export default function EditRepaymentScreen() {
+  const router = useRouter();
   const { id, repaymentId } = useLocalSearchParams<{ id: string; repaymentId: string }>();
   return (
     <LoanGate id={id}>

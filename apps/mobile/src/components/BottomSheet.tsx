@@ -1,5 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { X } from 'lucide-react-native';
+import {
+  Animated,
+  Easing,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { durations } from '@/theme/motion';
@@ -7,7 +17,7 @@ import { useTheme } from '@/theme/theme-provider';
 import { radius, space } from '@/theme/tokens';
 
 import { AppText } from './AppText';
-import { GlassMaterial } from './GlassMaterial';
+import { IconButton } from './IconButton';
 
 type Props = {
   visible: boolean;
@@ -21,8 +31,10 @@ type Props = {
  * (200 ms) (design.md §8.1). Scrim tap and Android back close it. Light: S3 shadow; dark: hairline.
  */
 export function BottomSheet({ visible, title, onClose, children }: Props) {
-  const { colors, shadow, reduceMotion } = useTheme();
+  const { colors, reduceMotion } = useTheme();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const maxHeight = Math.max(0, height - insets.top - space.s3);
   const [mounted, setMounted] = useState(visible);
   const [progress] = useState(() => new Animated.Value(0));
 
@@ -42,7 +54,7 @@ export function BottomSheet({ visible, title, onClose, children }: Props) {
     return () => transition.stop();
   }, [visible, mounted, progress, reduceMotion]);
 
-  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [420, 0] });
+  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [maxHeight, 0] });
 
   return (
     <Modal
@@ -55,8 +67,8 @@ export function BottomSheet({ visible, title, onClose, children }: Props) {
     >
       <Animated.View style={[styles.fill, { opacity: progress }]}>
         <Pressable
-          accessibilityLabel="Close"
-          accessibilityRole="button"
+          accessible={false}
+          importantForAccessibility="no"
           style={[styles.fill, { backgroundColor: colors.scrim }]}
           onPress={onClose}
         />
@@ -66,20 +78,30 @@ export function BottomSheet({ visible, title, onClose, children }: Props) {
         style={[
           styles.sheet,
           {
-            bottom: Math.max(insets.bottom, space.s2) + space.s2,
+            backgroundColor: colors.surfaceRaised,
+            maxHeight,
+            paddingBottom: insets.bottom,
             transform: [{ translateY }],
           },
-          shadow('s3'),
         ]}
       >
-        <GlassMaterial radius={radius.xl + space.s1} />
-        <View style={[styles.handle, { backgroundColor: colors.outlineStrong }]} />
-        {title ? (
-          <AppText variant="section" accessibilityRole="header">
-            {title}
-          </AppText>
-        ) : null}
-        {children}
+        <View style={styles.header}>
+          {title ? (
+            <AppText variant="section" accessibilityRole="header" style={styles.title}>
+              {title}
+            </AppText>
+          ) : (
+            <View style={styles.title} />
+          )}
+          <IconButton icon={X} label="Close sheet" onPress={onClose} />
+        </View>
+        <ScrollView
+          style={styles.body}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
+          {children}
+        </ScrollView>
       </Animated.View>
     </Modal>
   );
@@ -89,13 +111,29 @@ const styles = StyleSheet.create({
   fill: { ...StyleSheet.absoluteFill },
   sheet: {
     position: 'absolute',
-    left: space.s3,
-    right: space.s3,
-    borderRadius: radius.xl + space.s1,
-    paddingHorizontal: space.s5,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    alignSelf: 'center',
+    maxWidth: 600,
+    marginHorizontal: 'auto',
     paddingTop: space.s3,
-    paddingBottom: space.s5,
-    gap: space.s4,
   },
-  handle: { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', opacity: 0.6 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: space.s5,
+    paddingRight: space.s3,
+    gap: space.s2,
+  },
+  title: { flex: 1 },
+  body: { flexGrow: 0 },
+  content: {
+    paddingHorizontal: space.s5,
+    paddingTop: space.s2,
+    paddingBottom: space.s5,
+    gap: space.s3,
+  },
 });

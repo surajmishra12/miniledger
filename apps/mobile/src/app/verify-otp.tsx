@@ -2,7 +2,7 @@
  * S03 Verify OTP for sign-in. Success switches the root guard to the signed-in app.
  */
 import type { ChallengeDto } from '@miniledger/shared';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { Header } from '@/components/Header';
 import { Screen } from '@/components/Screen';
@@ -14,6 +14,7 @@ import { deviceTimeZone } from '@/lib/format';
 type Params = ChallengeDto & { identifier: string };
 
 export default function VerifyOtpScreen() {
+  const router = useRouter();
   const params = useLocalSearchParams<Params>();
   const { signIn } = useSession();
   const isPhone = params.identifier?.startsWith('+') ?? true;

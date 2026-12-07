@@ -3,16 +3,14 @@
  * (design.md S09, §2.7).
  */
 import { normalizeText, type PersonDto } from '@miniledger/shared';
-import { router, useScrollToTop } from 'expo-router';
+import { useRouter, useScrollToTop } from 'expo-router';
 import { UserPlus } from 'lucide-react-native';
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
-import { ConnectingNotice } from '@/components/ConnectingNotice';
-import { SyncNotice } from '@/features/ledger/SyncNotice';
 import { EmptyState } from '@/components/EmptyState';
 import { InlineNotice } from '@/components/InlineNotice';
 import { PersonRow } from '@/components/PersonRow';
@@ -34,8 +32,12 @@ import { radius, space } from '@/theme/tokens';
 
 type Tab = 'active' | 'archived';
 
-const openPerson = (person: PersonDto) => router.push(`/people/${person.id}`);
 export default function PeopleScreen() {
+  const router = useRouter();
+  const openPerson = useCallback(
+    (person: PersonDto) => router.push(`/people/${person.id}`),
+    [router],
+  );
   const { colors } = useTheme();
   const snackbar = useSnackbar();
   const list = useRef<ComponentRef<typeof FlatList<Row>>>(null);
@@ -53,7 +55,7 @@ export default function PeopleScreen() {
 
   const empty = people.isPending ? (
     <SkeletonList />
-  ) : people.isError ? (
+  ) : people.isError && !people.data ? (
     <InlineNotice
       tone="offline"
       message={errorCopy(people.error)}
@@ -68,11 +70,16 @@ export default function PeopleScreen() {
       onAction={() => setQuery('')}
     />
   ) : tab === 'archived' ? (
-    <EmptyState title="No archived people." />
+    <EmptyState
+      title="No archived people"
+      actionLabel="Show active people"
+      actionVariant="tonal"
+      onAction={() => setTab('active')}
+    />
   ) : (
     <EmptyState
       illustration={<EmptyPeopleIllustration />}
-      title="Your people will appear here."
+      title="No people yet"
       body="Add someone you lend to or borrow from."
       actionLabel="Add person"
       actionVariant="secondary"
@@ -108,8 +115,6 @@ export default function PeopleScreen() {
 
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.canvas }]} edges={['top']}>
-      <ConnectingNotice />
-      <SyncNotice />
       <FlatList
         ref={list}
         data={rows}
@@ -124,7 +129,7 @@ export default function PeopleScreen() {
                 People
               </AppText>
               <Button
-                variant="ghost"
+                variant="tonal"
                 compact
                 icon={UserPlus}
                 label="Add person"

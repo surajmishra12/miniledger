@@ -53,7 +53,6 @@ export type ThemeValue = Theme & {
   shadow: (level: ShadowLevel | null) => ViewStyle;
   /** OS "Remove animations" / reduce motion is on (design.md §8.1). */
   reduceMotion: boolean;
-  reduceTransparency: boolean;
   /** The stored preference has been read; the splash stays up until then (no light flash). */
   ready: boolean;
 };
@@ -66,7 +65,6 @@ const ThemeContext = createContext<ThemeValue>({
   ripple: 'rgba(0, 0, 0, 0.08)',
   shadow: (level) => (level ? { boxShadow: shadowRecipes[level] } : {}),
   reduceMotion: false,
-  reduceTransparency: false,
   ready: true,
 });
 
@@ -86,31 +84,6 @@ function useReduceMotion(): boolean {
   return reduceMotion;
 }
 
-function useReduceTransparency() {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    let active = true;
-    const preference =
-      process.env.EXPO_OS === 'ios'
-        ? AccessibilityInfo.isReduceTransparencyEnabled()
-        : AccessibilityInfo.isHighTextContrastEnabled();
-    void preference
-      .then((value) => {
-        if (active) setReduced(value);
-      })
-      .catch(() => undefined);
-    const subscription = AccessibilityInfo.addEventListener(
-      process.env.EXPO_OS === 'ios' ? 'reduceTransparencyChanged' : 'highTextContrastChanged',
-      setReduced,
-    );
-    return () => {
-      active = false;
-      subscription.remove();
-    };
-  }, []);
-  return reduced;
-}
-
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [loaded] = useFonts({
     PlusJakartaSans_400Regular,
@@ -122,7 +95,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const system = useColorScheme();
   const reduceMotion = useReduceMotion();
-  const reduceTransparency = useReduceTransparency();
 
   useEffect(() => {
     void AsyncStorage.getItem(THEME_STORAGE_KEY)
@@ -161,14 +133,31 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       shadow: (level) =>
         level && base.scheme === 'light' ? { boxShadow: shadowRecipes[level] } : NO_SHADOW,
       reduceMotion,
-      reduceTransparency,
       ready,
     }),
-    [base, loaded, preference, setPreference, reduceMotion, reduceTransparency, ready],
+    [base, loaded, preference, setPreference, reduceMotion, ready],
   );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme(): ThemeValue {
   return useContext(ThemeContext);
+}
+
+/** Applies the light palette to a surface without changing the saved appearance preference. */
+export function LightThemeSurface({ children }: { children: ReactNode }) {
+  const theme = useTheme();
+  const value = useMemo<ThemeValue>(
+    () =>
+      theme.scheme === 'light'
+        ? theme
+        : {
+            ...theme,
+            ...lightTheme,
+            ripple: `${lightTheme.colors.textPrimary}14`,
+            shadow: (level) => (level ? { boxShadow: shadowRecipes[level] } : NO_SHADOW),
+          },
+    [theme],
+  );
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

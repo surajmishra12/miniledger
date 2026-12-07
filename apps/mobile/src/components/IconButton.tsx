@@ -13,11 +13,12 @@ type Props = {
 
 /** Icon-only button with a 48dp target and an accessibility label (design.md §10.1). */
 export function IconButton({ icon: Icon, label, onPress, color = 'textPrimary' }: Props) {
-  const { colors } = useTheme();
+  const { colors, ripple } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      android_ripple={{ color: ripple, borderless: true, radius: MIN_TOUCH_TARGET / 2 }}
       hitSlop={4}
       onPress={onPress}
       style={({ pressed }) => [styles.base, pressed && { backgroundColor: colors.surfaceMuted }]}

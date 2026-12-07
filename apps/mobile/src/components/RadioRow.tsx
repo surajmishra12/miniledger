@@ -15,11 +15,12 @@ export function RadioRow({
   selected: boolean;
   onPress: () => void;
 }) {
-  const { colors } = useTheme();
+  const { colors, ripple } = useTheme();
   return (
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ selected }}
+      android_ripple={{ color: ripple }}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceMuted }]}
     >
@@ -33,7 +34,7 @@ export function RadioRow({
           <View style={[styles.inner, { backgroundColor: colors.brandPrimary }]} />
         ) : null}
       </View>
-      <AppText>{label}</AppText>
+      <AppText style={styles.label}>{label}</AppText>
     </Pressable>
   );
 }
@@ -46,7 +47,9 @@ const styles = StyleSheet.create({
     gap: space.s3,
     borderRadius: radius.md,
     paddingHorizontal: space.s2,
+    overflow: 'hidden',
   },
+  label: { flexShrink: 1 },
   outer: {
     width: 22,
     height: 22,

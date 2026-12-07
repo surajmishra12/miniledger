@@ -2,11 +2,9 @@
  * S02 Sign-in. Phone in assignment mode, email in production — chosen by the server.
  */
 import { IDENTIFIER_MESSAGES, normalizeEmail, normalizePhone } from '@miniledger/shared';
-import { Redirect, router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Redirect, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
-import { useSharedValue, withDelay, withSequence, withSpring } from 'react-native-reanimated';
-import Svg, { Circle } from 'react-native-svg';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -14,52 +12,16 @@ import { InlineNotice } from '@/components/InlineNotice';
 import { Screen } from '@/components/Screen';
 import { SkeletonBlock } from '@/components/Skeleton';
 import { TextField } from '@/components/TextField';
-import { HeroWallet } from '@/components/HeroWallet';
 import { Wordmark } from '@/components/Wordmark';
 import { requestOtp, useAuthConfig } from '@/features/auth/api';
 import { useSession } from '@/features/auth/session';
 import { useWelcome } from '@/features/onboarding/welcome-state';
 import { PRIVACY_URL } from '@/lib/config';
 import { errorCopy } from '@/lib/error-copy';
-import { springLively } from '@/theme/motion';
-import { useTheme } from '@/theme/theme-provider';
 import { space } from '@/theme/tokens';
 
-/** The wallet mark inside faint ledger rings; it opens once to greet (design.md S02). */
-function BrandMark() {
-  const { colors, reduceMotion } = useTheme();
-  const open = useSharedValue(0);
-  useEffect(() => {
-    if (reduceMotion) return;
-    open.set(
-      withDelay(
-        300,
-        withSequence(withSpring(1, springLively), withDelay(450, withSpring(0, springLively))),
-      ),
-    );
-  }, [open, reduceMotion]);
-  return (
-    <View style={styles.mark} importantForAccessibility="no-hide-descendants">
-      <Svg width={200} height={140} viewBox="0 0 200 140" style={StyleSheet.absoluteFill}>
-        {[34, 50, 66].map((r) => (
-          <Circle
-            key={r}
-            cx={100}
-            cy={70}
-            r={r}
-            fill="none"
-            stroke={colors.textPrimary}
-            strokeOpacity={0.07}
-            strokeWidth={1.5}
-          />
-        ))}
-      </Svg>
-      <HeroWallet size={84} open={open} coin />
-    </View>
-  );
-}
-
 export default function SignInScreen() {
+  const router = useRouter();
   const { welcomed } = useWelcome();
   const config = useAuthConfig();
   const { notice } = useSession();
@@ -73,6 +35,7 @@ export default function SignInScreen() {
   const isPhone = mode === 'PHONE';
 
   const submit = async () => {
+    if (sending || !mode) return;
     const normalized = isPhone ? normalizePhone(value) : normalizeEmail(value);
     if (!normalized) {
       setFieldError(isPhone ? IDENTIFIER_MESSAGES.phone : IDENTIFIER_MESSAGES.email);
@@ -108,14 +71,11 @@ export default function SignInScreen() {
       }
     >
       <View style={styles.brand}>
-        <BrandMark />
-        <Wordmark mark={false} />
-        <AppText variant="title" align="center">
-          Your money, clearly tracked.
+        <Wordmark />
+        <AppText variant="title" accessibilityRole="header">
+          Sign in
         </AppText>
-        <AppText color="textSecondary" align="center">
-          Keep track of money you lend and borrow, without spreadsheets.
-        </AppText>
+        <AppText color="textSecondary">Use a one-time code to open your ledger.</AppText>
       </View>
 
       {notice ? <InlineNotice message={notice} /> : null}
@@ -197,6 +157,5 @@ export default function SignInScreen() {
 const styles = StyleSheet.create({
   content: { paddingTop: space.s6, gap: space.s5 },
   pending: { gap: space.s2 },
-  brand: { alignItems: 'center', gap: space.s3, marginBottom: space.s4 },
-  mark: { width: 200, height: 140, alignItems: 'center', justifyContent: 'center' },
+  brand: { gap: space.s3, marginBottom: space.s4 },
 });

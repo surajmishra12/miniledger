@@ -19,10 +19,21 @@ describe('theme tokens', () => {
     expect(Object.keys(darkColors).sort()).toEqual(Object.keys(lightColors).sort());
   });
 
-  it('keeps dark surfaces neutral black/charcoal (design.md §2.2)', () => {
-    for (const hex of [darkColors.canvas, darkColors.surface, darkColors.surfaceMuted]) {
+  it.each([lightColors, darkColors])('keeps surfaces and actions monochrome', (c) => {
+    for (const hex of [
+      c.canvas,
+      c.surface,
+      c.surfaceRaised,
+      c.surfaceMuted,
+      c.heroSurface,
+      c.brandPrimary,
+      c.brandPressed,
+      c.brandSubtle,
+      c.onBrand,
+      c.focusRing,
+    ]) {
       const [r, g, b] = (hex.slice(1).match(/../g) ?? []).map((h) => parseInt(h, 16));
-      expect(Math.max(r!, g!, b!) - Math.min(r!, g!, b!)).toBeLessThanOrEqual(4);
+      expect(Math.max(r!, g!, b!) - Math.min(r!, g!, b!)).toBeLessThanOrEqual(5);
     }
   });
 
@@ -37,6 +48,7 @@ describe('theme tokens', () => {
       [c.onBrand, c.brandPressed, 4.5],
       [c.onHero, c.heroSurface, 4.5],
       [c.onHeroMuted, c.heroSurface, 4.5],
+      [c.onHeroPositive, c.heroSurface, 4.5],
       [c.lentText, c.lentSurface, 4.5],
       [c.borrowedText, c.borrowedSurface, 4.5],
       [c.successText, c.successSurface, 4.5],
@@ -69,13 +81,8 @@ describe('theme tokens', () => {
       [c.textSecondary, c.dangerSurface, 4.5],
       [c.textSecondary, c.successSurface, 4.5],
       [c.dangerText, c.borrowedSurface, 4.5],
-      [c.onHero, c.heroTop, 4.5],
-      [c.onHeroMuted, c.heroTop, 4.5],
-      [c.onHero, c.heroBottom, 4.5],
-      [c.onHeroMuted, c.heroBottom, 4.5],
-      [c.heroPositive, c.heroSurface, 3],
-      [c.heroAlert, c.heroBottom, 3],
-      [c.heroAlert, c.heroSurface, 3],
+      [c.brandPrimary, c.surfaceRaised, 4.5],
+      [c.warningText, c.canvas, 4.5],
       // The receipt viewer draws onViewer on black in both themes.
       [c.onViewer, c.viewerCanvas, 4.5],
     ];

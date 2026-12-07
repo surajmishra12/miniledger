@@ -4,7 +4,7 @@
 import { displayNameSchema } from '@miniledger/shared';
 import { useMutation } from '@tanstack/react-query';
 import Constants from 'expo-constants';
-import { router } from 'expo-router';
+import { useRouter } from 'expo-router';
 import {
   ChevronRight,
   ExternalLink,
@@ -34,6 +34,7 @@ import { Divider, Surface } from '@/components/Surface';
 import { TextField } from '@/components/TextField';
 import { updateMe } from '@/features/auth/api';
 import { useSession } from '@/features/auth/session';
+import { SyncIndicator } from '@/features/ledger/SyncIndicator';
 import { DELETE_DATA_URL, PRIVACY_URL } from '@/lib/config';
 import { errorCopy } from '@/lib/error-copy';
 import { haptics } from '@/lib/haptics';
@@ -195,6 +196,7 @@ const APPEARANCE: { value: ThemePreference; label: string }[] = [
 ];
 
 export default function SettingsScreen() {
+  const router = useRouter();
   const { user, signOut } = useSession();
   const { preference, setPreference } = useTheme();
   const snackbar = useSnackbar();
@@ -244,6 +246,8 @@ export default function SettingsScreen() {
       </Section>
 
       <Section title="Your data">
+        <SyncIndicator inSettings />
+        <Divider />
         <View style={[styles.row, styles.paragraph]}>
           <IconSquare icon={ShieldCheck} />
           <AppText color="textSecondary" style={styles.rowText}>

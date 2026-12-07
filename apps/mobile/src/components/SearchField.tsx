@@ -25,7 +25,7 @@ export function SearchField({ value, onChangeText, placeholder, accessibilityLab
         {
           backgroundColor: colors.surface,
           borderColor: focused ? colors.focusRing : colors.outlineStrong,
-          borderWidth: focused ? 2 : 1,
+          borderWidth: 1,
         },
       ]}
     >
@@ -34,7 +34,7 @@ export function SearchField({ value, onChangeText, placeholder, accessibilityLab
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={colors.textTertiary}
+        placeholderTextColor={colors.textSecondary}
         accessibilityLabel={accessibilityLabel}
         autoCapitalize="none"
         autoCorrect={false}

@@ -12,8 +12,8 @@ import {
   UsersRound,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Keyboard, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -27,7 +27,6 @@ import { durations, pressScale, spring } from '@/theme/motion';
 import { useTheme } from '@/theme/theme-provider';
 
 import { AppText } from './AppText';
-import { GlassMaterial } from './GlassMaterial';
 
 const ICONS: Record<string, LucideIcon> = {
   index: House,
@@ -37,12 +36,12 @@ const ICONS: Record<string, LucideIcon> = {
 };
 
 const PILL_WIDTH = 56;
-const PILL_HEIGHT = 30;
-const BAR_HEIGHT = 64;
-const ADD_SIZE = 52;
+const PILL_HEIGHT = 32;
+const BAR_HEIGHT = 68;
+const ADD_SIZE = 40;
 
 function AddButton() {
-  const { colors, shadow, reduceMotion } = useTheme();
+  const { colors, reduceMotion } = useTheme();
   const sheet = useAddSheet();
   const rotation = useSharedValue(0);
   const scale = useSharedValue(1);
@@ -73,11 +72,9 @@ function AddButton() {
       }}
       style={styles.slot}
     >
-      <Animated.View
-        style={[styles.add, { backgroundColor: colors.brandPrimary }, shadow('s2'), circle]}
-      >
+      <Animated.View style={[styles.add, { backgroundColor: colors.brandPrimary }, circle]}>
         <Animated.View style={icon}>
-          <Plus size={26} color={colors.onBrand} strokeWidth={2.25} />
+          <Plus size={24} color={colors.onBrand} strokeWidth={2.25} />
         </Animated.View>
       </Animated.View>
       <AppText
@@ -99,8 +96,10 @@ export function BottomTabBar({
   navigateToTab,
   insets,
 }: BottomTabBarProps) {
-  const { colors, shadow, reduceMotion } = useTheme();
+  const { colors, ripple, reduceMotion } = useTheme();
   const [width, setWidth] = useState(0);
+  const [keyboardVisible, setKeyboardVisible] = useState(Keyboard.isVisible());
+  const measuredWidth = useRef(0);
   const slot = width / state.routes.length;
   const pillX = useSharedValue(0);
   const ready = width > 0;
@@ -109,30 +108,40 @@ export function BottomTabBar({
   useEffect(() => {
     if (!ready) return;
     const target = state.index * slot + (slot - pillWidth) / 2;
-    pillX.set(reduceMotion ? target : withSpring(target, spring));
-  }, [state.index, slot, pillWidth, ready, reduceMotion, pillX]);
+    const moved = measuredWidth.current === width;
+    measuredWidth.current = width;
+    pillX.set(!moved || reduceMotion ? target : withSpring(target, spring));
+  }, [state.index, slot, pillWidth, ready, reduceMotion, pillX, width]);
+
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   const pill = useAnimatedStyle(() => ({ transform: [{ translateX: pillX.get() }] }));
   const focusedName = state.routes[state.index]?.name;
+
+  if (keyboardVisible) return null;
 
   return (
     <View
       style={[
         styles.frame,
-        { paddingBottom: Math.max(8, insets.bottom), backgroundColor: colors.canvas },
+        {
+          paddingBottom: Math.max(4, insets.bottom),
+          backgroundColor: colors.surfaceRaised,
+          borderTopColor: colors.outline,
+        },
       ]}
     >
       <View
         onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
-        style={[
-          styles.bar,
-          {
-            height: BAR_HEIGHT,
-          },
-          shadow('s2'),
-        ]}
+        style={styles.bar}
       >
-        <GlassMaterial radius={BAR_HEIGHT / 2} />
         {ready && focusedName !== 'add' ? (
           <Animated.View
             pointerEvents="none"
@@ -154,6 +163,7 @@ export function BottomTabBar({
                 accessibilityRole="tab"
                 accessibilityLabel={label}
                 accessibilityState={{ selected: focused }}
+                android_ripple={{ color: ripple }}
                 onPress={() => {
                   const event = emitter.emit({
                     type: 'tabPress',
@@ -176,8 +186,10 @@ export function BottomTabBar({
                   weight={focused ? '700' : '600'}
                   color={focused ? 'brandPrimary' : 'textSecondary'}
                   style={styles.label}
+                  align="center"
                   maxFontSizeMultiplier={1.25}
                   numberOfLines={1}
+                  adjustsFontSizeToFit
                 >
                   {label}
                 </AppText>
@@ -191,10 +203,10 @@ export function BottomTabBar({
 }
 
 const styles = StyleSheet.create({
-  frame: { paddingHorizontal: 12, paddingTop: 7 },
-  bar: { borderRadius: BAR_HEIGHT / 2 },
+  frame: { paddingHorizontal: 8, borderTopWidth: StyleSheet.hairlineWidth },
+  bar: { height: BAR_HEIGHT, width: '100%', maxWidth: 600, alignSelf: 'center' },
   row: { flexDirection: 'row', height: BAR_HEIGHT },
-  slot: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  slot: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },
   iconBox: {
     width: PILL_WIDTH,
     height: PILL_HEIGHT,
@@ -203,20 +215,20 @@ const styles = StyleSheet.create({
   },
   pill: {
     position: 'absolute',
-    top: (BAR_HEIGHT - PILL_HEIGHT - 18) / 2,
+    top: (BAR_HEIGHT - PILL_HEIGHT - 21) / 2,
     left: 0,
     width: PILL_WIDTH,
     height: PILL_HEIGHT,
     borderRadius: PILL_HEIGHT / 2,
   },
-  label: { letterSpacing: 0.2 },
+  label: { width: '100%', letterSpacing: 0.2 },
   add: {
     width: ADD_SIZE,
     height: ADD_SIZE,
     borderRadius: ADD_SIZE / 2,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: -14,
+    marginTop: -6,
   },
-  addLabel: { letterSpacing: 0.2, marginTop: 2 },
+  addLabel: { letterSpacing: 0.2, marginTop: -2 },
 });

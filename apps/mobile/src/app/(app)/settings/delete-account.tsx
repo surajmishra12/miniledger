@@ -3,7 +3,7 @@
  * Never shown as complete unless the server confirmed it.
  */
 import type { ChallengeDto } from '@miniledger/shared';
-import { router } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -21,6 +21,7 @@ import { errorCopy } from '@/lib/error-copy';
 import { space } from '@/theme/tokens';
 
 export default function DeleteAccountScreen() {
+  const router = useRouter();
   const { user, forgetAccount } = useSession();
   const [challenge, setChallenge] = useState<ChallengeDto | null>(null);
   const [sending, setSending] = useState(false);

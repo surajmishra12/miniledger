@@ -5,7 +5,7 @@ import {
   type TrackerEvent,
 } from '@miniledger/shared';
 import { useMutation } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronRight, Ellipsis } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
@@ -19,7 +19,7 @@ import { InlineNotice } from '@/components/InlineNotice';
 import { Screen } from '@/components/Screen';
 import { SkeletonList } from '@/components/Skeleton';
 import { Tappable } from '@/components/Tappable';
-import { synchronizeLedger, useSyncStatus } from '@/features/ledger/local-store';
+import { synchronizeLedger } from '@/features/ledger/local-store';
 import { updateTracker, useTracker } from '@/features/trackers/api';
 import { errorCopy } from '@/lib/error-copy';
 import { deviceToday, formatDateLong } from '@/lib/format';
@@ -29,7 +29,7 @@ import { radius, space } from '@/theme/tokens';
 function eventTitle(entry: TrackerEvent, moneyIn: boolean) {
   switch (entry.kind) {
     case 'payment':
-      return moneyIn ? 'Payment received' : 'Payment paid';
+      return moneyIn ? 'Payment received' : 'Payment sent';
     case 'refund':
       return 'Refund';
     case 'correction':
@@ -44,9 +44,9 @@ function eventTitle(entry: TrackerEvent, moneyIn: boolean) {
 }
 
 export default function TrackerDetailScreen() {
+  const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
-  const sync = useSyncStatus();
   const query = useTracker(id);
   const tracker = query.data;
   const [menu, setMenu] = useState<string | null>(null);
@@ -57,6 +57,12 @@ export default function TrackerDetailScreen() {
   const archive = useMutation({
     mutationFn: async () => {
       if (tracker) await updateTracker(id, tracker.version, { archived: !tracker.archivedAt });
+    },
+  });
+  const refresh = useMutation({
+    mutationFn: async () => {
+      await synchronizeLedger();
+      await query.refetch();
     },
   });
   const payment = menu ? payments?.get(menu) : undefined;
@@ -77,7 +83,7 @@ export default function TrackerDetailScreen() {
           <InlineNotice
             message={errorCopy(query.error)}
             actionLabel="Retry"
-            onAction={() => void synchronizeLedger().then(() => query.refetch())}
+            onAction={() => refresh.mutate()}
           />
         )}
       </Screen>
@@ -85,12 +91,14 @@ export default function TrackerDetailScreen() {
   }
   const balance = trackerBalance(tracker, today);
   const moneyIn = tracker.direction === 'IN';
-  const refresh = () => void synchronizeLedger().then(() => query.refetch());
   return (
     <Screen
       footer={
         !tracker.archivedAt ? (
-          <Button label="Record payment" onPress={() => openActivity('payment')} />
+          <Button
+            label={moneyIn ? 'Record money received' : 'Record money paid'}
+            onPress={() => openActivity('payment')}
+          />
         ) : null
       }
     >
@@ -104,8 +112,8 @@ export default function TrackerDetailScreen() {
       <FlatList
         data={history}
         keyExtractor={(entry) => `${entry.kind}-${entry.id}`}
-        refreshing={sync.busy}
-        onRefresh={refresh}
+        refreshing={refresh.isPending}
+        onRefresh={() => refresh.mutate()}
         contentContainerStyle={styles.list}
         ListHeaderComponent={
           <View style={styles.heading}>
@@ -117,33 +125,54 @@ export default function TrackerDetailScreen() {
               ]}
             >
               <View style={styles.line}>
-                <AppText color="textSecondary">{moneyIn ? 'Money in' : 'Money out'}</AppText>
-                <AppText color={balance.status === 'Overdue' ? 'dangerText' : 'textSecondary'}>
+                <AppText variant="secondary" weight="600" color="textSecondary">
+                  {balance.surplus ? 'Overpaid' : moneyIn ? 'Still to receive' : 'Still to pay'}
+                </AppText>
+                <AppText
+                  variant="secondary"
+                  weight="600"
+                  color={
+                    !tracker.archivedAt && balance.status === 'Overdue'
+                      ? 'dangerText'
+                      : 'textSecondary'
+                  }
+                >
                   {tracker.archivedAt ? 'Archived' : balance.status}
                 </AppText>
               </View>
-              <AppText variant="hero" selectable>
+              <AppText variant="hero" tabular selectable>
                 {formatPaise(balance.surplus || balance.remaining)}
               </AppText>
-              <AppText color="textSecondary">{balance.surplus ? 'Overpaid' : 'Remaining'}</AppText>
               <View style={[styles.rule, { backgroundColor: colors.outline }]} />
               <View style={styles.line}>
                 <AppText color="textSecondary">{moneyIn ? 'Net received' : 'Net paid'}</AppText>
-                <AppText variant="rowTitle">{formatPaise(balance.net)}</AppText>
+                <AppText variant="rowTitle" tabular>
+                  {formatPaise(balance.net)}
+                </AppText>
               </View>
               <View style={styles.line}>
                 <AppText color="textSecondary">Agreed amount</AppText>
-                <AppText variant="rowTitle">{formatPaise(tracker.totalPaise)}</AppText>
+                <AppText variant="rowTitle" tabular>
+                  {formatPaise(tracker.totalPaise)}
+                </AppText>
               </View>
+              {tracker.personName || tracker.dueDate ? (
+                <View style={styles.line}>
+                  {tracker.personName ? (
+                    <AppText variant="secondary" color="textSecondary">
+                      {tracker.personName}
+                    </AppText>
+                  ) : null}
+                  {tracker.dueDate ? (
+                    <AppText variant="secondary" color="textSecondary">
+                      Due {formatDateLong(tracker.dueDate)}
+                    </AppText>
+                  ) : null}
+                </View>
+              ) : null}
             </View>
-            {tracker.personName ? (
-              <AppText color="textSecondary">{tracker.personName}</AppText>
-            ) : null}
-            {tracker.dueDate ? (
-              <AppText color="textSecondary">Due {formatDateLong(tracker.dueDate)}</AppText>
-            ) : null}
-            <AppText variant="section" accessibilityRole="header">
-              History
+            <AppText variant="section" accessibilityRole="header" style={styles.historyTitle}>
+              Activity
             </AppText>
           </View>
         }
@@ -170,7 +199,9 @@ export default function TrackerDetailScreen() {
                 ) : null}
               </View>
               {'amountPaise' in item ? (
-                <AppText variant="rowTitle">{formatPaise(item.amountPaise)}</AppText>
+                <AppText variant="rowTitle" tabular align="right" style={styles.eventAmount}>
+                  {formatPaise(item.amountPaise)}
+                </AppText>
               ) : null}
               {editable ? <ChevronRight color={colors.textSecondary} size={18} /> : null}
             </View>
@@ -245,10 +276,11 @@ export default function TrackerDetailScreen() {
 
 const styles = StyleSheet.create({
   heading: { gap: space.s3, paddingBottom: space.s3 },
+  historyTitle: { marginTop: space.s2 },
   statement: {
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: space.s4,
+    borderRadius: radius.xl,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    padding: space.s5,
     gap: space.s2,
   },
   line: {
@@ -267,4 +299,5 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   eventText: { flex: 1, gap: space.s1 },
+  eventAmount: { maxWidth: '40%', flexShrink: 1 },
 });

@@ -3,7 +3,7 @@
  * with a coin peek, three swipeable pages explain the app, and the next button grows into
  * "Get started" on the last page. Everything follows the swipe; reduce motion keeps it still.
  */
-import { router } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { ArrowRight } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -109,6 +109,7 @@ function Page({
 }
 
 export default function WelcomeScreen() {
+  const router = useRouter();
   const { colors, reduceMotion } = useTheme();
   const { finish } = useWelcome();
   const { width } = useWindowDimensions();

@@ -19,16 +19,11 @@ export function Group({
   inset?: number;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { colors, shadow } = useTheme();
+  const { colors } = useTheme();
   const items = Children.toArray(children).filter(Boolean);
   return (
     <View
-      style={[
-        styles.box,
-        { backgroundColor: colors.surface, borderColor: colors.outline },
-        shadow('s1'),
-        style,
-      ]}
+      style={[styles.box, { backgroundColor: colors.surface, borderColor: colors.outline }, style]}
     >
       {items.map((child, i) => (
         <Fragment key={i}>

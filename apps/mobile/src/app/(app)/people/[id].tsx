@@ -3,7 +3,7 @@
  */
 import { formatPaise, type LoanDto } from '@miniledger/shared';
 import { useMutation } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   Archive,
   ArchiveRestore,
@@ -14,7 +14,7 @@ import {
   Send,
   Trash2,
 } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -24,7 +24,6 @@ import { AppText } from '@/components/AppText';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { ConnectingNotice } from '@/components/ConnectingNotice';
 import { EmptyState } from '@/components/EmptyState';
 import { Header } from '@/components/Header';
 import { IconButton } from '@/components/IconButton';
@@ -44,8 +43,6 @@ import { invalidateLedger } from '@/lib/query-client';
 import { personReminder, shareReminder } from '@/lib/remind';
 import { useTheme } from '@/theme/theme-provider';
 import { radius, space } from '@/theme/tokens';
-
-const openLoan = (loan: LoanDto) => router.push(`/loans/${loan.id}`);
 
 type Dialog = 'menu' | 'rename' | 'archive' | 'delete' | null;
 
@@ -130,6 +127,8 @@ function Statement({
 }
 
 export default function PersonDetailScreen() {
+  const router = useRouter();
+  const openLoan = useCallback((loan: LoanDto) => router.push(`/loans/${loan.id}`), [router]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
   const snackbar = useSnackbar();
@@ -317,7 +316,6 @@ export default function PersonDetailScreen() {
 
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.canvas }]}>
-      <ConnectingNotice />
       <FlatList
         data={settled ? rows : []}
         keyExtractor={(loan) => loan.id}

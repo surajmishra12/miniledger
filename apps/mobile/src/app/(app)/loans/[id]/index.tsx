@@ -3,7 +3,7 @@
  */
 import { formatPaise, type RepaymentDto } from '@miniledger/shared';
 import { useMutation } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CheckCheck, ChevronRight, EllipsisVertical, Pencil, Trash2 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -143,6 +143,7 @@ function SettledBlock({ celebrate }: { celebrate: boolean }) {
 }
 
 export default function LoanDetailScreen() {
+  const router = useRouter();
   const { id, receiptFailed } = useLocalSearchParams<{ id: string; receiptFailed?: string }>();
   const { colors } = useTheme();
   const { user } = useSession();

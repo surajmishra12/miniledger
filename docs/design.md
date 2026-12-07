@@ -5,7 +5,7 @@
 **Last reviewed:** 22 October 2026  
 **Platform:** Android • React Native + Expo  
 **Themes:** Light (P0 and default), Dark and Use device setting (required for public V1)  
-**Visual identity:** Monochrome light and dark themes with semantic color and translucent navigation
+**Visual identity:** Monochrome Material 3 tonal surfaces with semantic financial colors
 **Companion documents:** [`prd.md`](./prd.md) (behavior and scope), [`architecture.md`](./architecture.md) (implementation and API contracts)  
 **Terminology:** "person / people" for anyone in the user's ledger (PRD §0). The word "friend" never appears in UI copy.
 
@@ -13,9 +13,13 @@
 
 ## 0. Design contract
 
-The December upgrade uses neutral black, white, and gray across both themes. Semantic color is reserved for meanings such as received, overdue, and error. Floating navigation and action sheets use a translucent surface, a fine highlight, and an opaque alternative for high-contrast settings. Forms, balances, and activity history use solid surfaces. These choices supersede the earlier color values and material rules in this document.
+The Android app uses solid black, white, and gray tonal surfaces and an edge-aligned navigation bar. Tonal contrast identifies actions and selected destinations. Green identifies money coming in and successful states, amber flags approaching due dates, and red marks overdue balances, errors, and destructive actions. Labels and icons carry the same meanings. The implemented tokens in `apps/mobile/src/theme/tokens.ts` govern both themes and supersede the older color tables and elevation examples below.
 
-The bottom navigation reads Home, People, Add, Ledger, and Settings. Ledger switches between Loans and Trackers. Tracker details emphasize the current balance and retain a dated payment and correction history. A pending offline operation is saved on the device and identified as pending sync until the server confirms it.
+The bottom navigation reads Home, People, Add, Ledger, and Settings. Home uses a near-white canvas in either appearance setting. Its two balance columns stay side by side as text grows. Money owed to the user appears in green when the balance is positive. Quick entry for loans and trackers follows the balances. A separate overdue action opens the relevant loans. Ledger switches between Loans and Trackers. Tracker details emphasize the current balance and retain dated payments, notes, and corrections.
+
+Home shows a compact corner control when the ledger is offline, has changes pending, or needs sync recovery. Settings keeps sync details available at any time. A saved change remains on the device until the server confirms it. Contextual errors and recovery actions stay with the affected workflow.
+
+Touch feedback uses Android ripples for list items and controls. The tab selection animates between destinations, and action sheets move as a single surface. System reduced-motion settings suppress the transitions.
 
 This document is the **single source of truth for MiniLedger's visual language and user-facing interaction design**. Implement the product requirements in `prd.md` without adding features merely because they would look appealing in a mockup. Where this document discusses an interaction, the PRD controls its business rules. Architecture, API and library choices belong in `architecture.md`.
 
@@ -23,7 +27,7 @@ This document is the **single source of truth for MiniLedger's visual language a
 
 1. **Financial clarity over decoration.** At a glance, users must distinguish *money owed to them* from *money they owe*, original amount from outstanding balance, and overdue from partially paid.
 2. **Fast recurring flows.** A returning user with a saved person should be able to record a loan in about 10 seconds; minimize steps and re-entry.
-3. **Premium restraint.** Warm cream paper and espresso ink in light mode; true onyx black and charcoal in dark mode. Premium comes first from typography, spacing and alignment, then from **soft, physical depth** (layered shadows in light mode, tonal steps in dark mode) and **fluid, purposeful motion** (§2.6, §8). Effects serve hierarchy and feedback, never decoration: **no glows, neon, glass/blur, decorative patterns, multi-color gradients or notification badges.** Avoid fintech clichés, 3D coins, charts without analytical value and overloaded dashboards.
+3. **Premium restraint.** Typography, spacing, tonal depth, and purposeful motion establish hierarchy. Keep decorative effects off transaction lists and financial controls.
 4. **Accessible by design.** Contrast, labels, targets, legible scaling, feedback and reduced motion are required in **both** themes.
 5. **Android-native behavior.** Respect system bars, keyboard, back navigation, haptics, permissions, safe areas and loading/error conventions.
 6. **Privacy and integrity.** Receipts are local-only. Never imply transactions were verified, processed or synchronized. Never show a success state before the server confirms a financial mutation.

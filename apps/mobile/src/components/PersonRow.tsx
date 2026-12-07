@@ -4,7 +4,6 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { balanceItems, balanceLines } from '@/lib/format';
-import { pressScale } from '@/theme/motion';
 import { useTheme } from '@/theme/theme-provider';
 import { space } from '@/theme/tokens';
 
@@ -38,8 +37,6 @@ export const PersonRow = memo(function PersonRow({
       accessibilityRole="button"
       accessibilityLabel={[person.name, ...balanceLines(person)].join(', ')}
       onPress={() => onPress(person)}
-      ripple
-      scaleTo={pressScale.row}
       style={styles.row}
     >
       <Avatar name={person.name} muted={settled} />

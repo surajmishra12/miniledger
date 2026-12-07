@@ -3,7 +3,7 @@
  * double tap to reset; native back closes it (design.md S11, §8.3).
  */
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { X } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -28,6 +28,7 @@ const MIN_SCALE = 1;
 const MAX_SCALE = 5;
 
 export default function ReceiptViewerScreen() {
+  const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useSession();
   const { colors, reduceMotion } = useTheme();

@@ -16,7 +16,7 @@ import { AppText } from './AppText';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-export type ButtonVariant = 'primary' | 'secondary' | 'destructive' | 'ghost';
+export type ButtonVariant = 'primary' | 'tonal' | 'secondary' | 'destructive' | 'ghost';
 
 type Props = {
   label: string;
@@ -38,6 +38,8 @@ function palette(variant: ButtonVariant, c: ColorTokens): Palette {
   switch (variant) {
     case 'primary':
       return { bg: c.brandPrimary, pressed: c.brandPressed, text: 'onBrand' };
+    case 'tonal':
+      return { bg: c.brandSubtle, pressed: c.surfaceMuted, text: 'brandPrimary' };
     case 'secondary':
       return {
         bg: c.surface,
@@ -114,7 +116,7 @@ export function Button({
         ) : Icon ? (
           <Icon size={20} color={colors[textColor]} strokeWidth={1.75} />
         ) : null}
-        <AppText variant="button" color={textColor}>
+        <AppText variant="button" color={textColor} align="center" style={styles.label}>
           {loading && loadingLabel ? loadingLabel : label}
         </AppText>
       </View>
@@ -124,12 +126,14 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: radius.md,
+    borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space.s5,
+    paddingVertical: space.s2,
   },
   regular: { minHeight: 52 },
   compact: { minHeight: MIN_TOUCH_TARGET, alignSelf: 'flex-start', paddingHorizontal: space.s4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.s2, flexShrink: 1 },
+  label: { flexShrink: 1 },
 });

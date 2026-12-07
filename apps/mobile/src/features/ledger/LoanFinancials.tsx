@@ -26,7 +26,7 @@ const COUNTDOWN: Record<ReturnType<typeof dueStatus>['tone'], ChipKind> = {
  * the bar and the due line only. The bar and Remaining animate after each repayment.
  */
 export function LoanFinancials({ loan, onRemind }: { loan: LoanDto; onRemind?: () => void }) {
-  const { colors, shadow, reduceMotion } = useTheme();
+  const { colors, reduceMotion } = useTheme();
   const lent = loan.direction === 'LENT';
   const status = dueStatus(loan);
   const repaid = loan.repaymentStatus === 'REPAID';
@@ -39,7 +39,7 @@ export function LoanFinancials({ loan, onRemind }: { loan: LoanDto; onRemind?: (
         ? colors.lentText
         : colors.borrowedText;
 
-  const progress = useSharedValue(reduceMotion ? ratio : 0);
+  const progress = useSharedValue(ratio);
   useEffect(() => {
     progress.set(
       reduceMotion
@@ -47,16 +47,10 @@ export function LoanFinancials({ loan, onRemind }: { loan: LoanDto; onRemind?: (
         : withTiming(ratio, { duration: durations.progress, easing: curves.standard }),
     );
   }, [ratio, reduceMotion, progress]);
-  const bar = useAnimatedStyle(() => ({ width: `${Math.min(100, progress.get() * 100)}%` }));
+  const bar = useAnimatedStyle(() => ({ transform: [{ scaleX: Math.min(1, progress.get()) }] }));
 
   return (
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: colors.surface, borderColor: colors.outline },
-        shadow('s1'),
-      ]}
-    >
+    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.outline }]}>
       <View style={styles.top}>
         <View style={styles.chips}>
           <StatusChip kind={lent ? 'lent' : 'borrowed'} label={lent ? 'Lent' : 'Borrowed'} />
@@ -142,7 +136,7 @@ const styles = StyleSheet.create({
   column: { flex: 1, gap: 2 },
   share: { flex: 0, alignItems: 'flex-end' },
   track: { height: 8, borderRadius: radius.full, overflow: 'hidden' },
-  fill: { height: 8, borderRadius: radius.full },
+  fill: { height: 8, borderRadius: radius.full, transformOrigin: 'left center' },
   dueRow: { flexDirection: 'row', alignItems: 'center', gap: space.s2, minHeight: 32 },
   flex: { flex: 1 },
 });

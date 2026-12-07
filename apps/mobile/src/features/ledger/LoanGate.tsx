@@ -1,5 +1,5 @@
 import type { LoanDetailDto } from '@miniledger/shared';
-import { router } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 
 import { EmptyState } from '@/components/EmptyState';
@@ -35,6 +35,7 @@ export function LoanGate({
   id: string;
   children: (loan: LoanDetailDto) => ReactNode;
 }) {
+  const router = useRouter();
   const loan = useLoan(id);
   if (loan.isSuccess) return <Snapshot value={loan.data}>{children}</Snapshot>;
   const missing = loan.error instanceof ApiError && loan.error.code === 'NOT_FOUND';

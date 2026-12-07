@@ -1,229 +1,199 @@
-/**
- * S04 Home (design.md S04 v2): where do I stand (summary card), what do I owe (one quiet row),
- * and what needs me (attention list). Colour marks exceptions only; amounts stay neutral.
- */
-import { formatPaise, type LoanDto, type SummaryDto } from '@miniledger/shared';
-import { router, useScrollToTop } from 'expo-router';
-import { ArrowDownLeft, CheckCheck, ChevronRight } from 'lucide-react-native';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { formatPaise, type LoanDto } from '@miniledger/shared';
+import { useMutation } from '@tanstack/react-query';
+import { useIsFocused, useRouter, useScrollToTop } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { CheckCheck, CircleAlert, ClipboardList, Plus } from 'lucide-react-native';
+import { useCallback, useRef, type ComponentRef } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
-import { ConnectingNotice } from '@/components/ConnectingNotice';
-import { SyncNotice } from '@/features/ledger/SyncNotice';
-import { EmptyState } from '@/components/EmptyState';
+import { Button } from '@/components/Button';
 import { Group } from '@/components/Group';
 import { IconBadge } from '@/components/IconBadge';
 import { InlineNotice } from '@/components/InlineNotice';
 import { LoanRow } from '@/components/LoanRow';
-import { Rise } from '@/components/Rise';
 import { SectionHeader } from '@/components/SectionHeader';
 import { SkeletonBlock, SkeletonList } from '@/components/Skeleton';
 import { SummaryHero } from '@/components/SummaryHero';
 import { Tappable } from '@/components/Tappable';
 import { Wordmark } from '@/components/Wordmark';
 import { useAddSheet } from '@/features/ledger/AddSheet';
+import { SyncIndicator } from '@/features/ledger/SyncIndicator';
 import { useLoanList, useSummary } from '@/features/ledger/api';
-import { EmptyLedgerIllustration } from '@/features/ledger/illustrations';
-import { openLoans } from '@/features/ledger/navigation';
+import { synchronizeLedger } from '@/features/ledger/local-store';
+import { useOpenLoans } from '@/features/ledger/navigation';
 import { errorCopy } from '@/lib/error-copy';
-import { plural } from '@/lib/format';
-import { durations, pressScale } from '@/theme/motion';
-import { useTheme } from '@/theme/theme-provider';
+import { LightThemeSurface, useTheme } from '@/theme/theme-provider';
 import { radius, space } from '@/theme/tokens';
 
-/** The first-load stagger and count-up play once per app session (design.md §8.1). */
-let introPlayed = false;
-
-const openLoan = (loan: LoanDto) => router.push(`/loans/${loan.id}`);
-
-/** What you owe, deliberately quieter than what you'll receive. Hidden when you owe nothing. */
-function YouWillPay({ summary }: { summary: SummaryDto }) {
-  const { colors, shadow } = useTheme();
-  const overdue = summary.overdueBorrowed > 0;
-  const context = overdue
-    ? `${formatPaise(summary.overdueBorrowed)} overdue`
-    : `to ${plural(summary.peopleYouOwe, 'person', 'people')}`;
-  return (
-    <Tappable
-      accessibilityRole="button"
-      accessibilityLabel={`You'll pay ${formatPaise(summary.outstandingBorrowed)}, ${context}`}
-      accessibilityHint="Shows loans you borrowed"
-      onPress={() => openLoans({ direction: 'BORROWED', status: 'outstanding' })}
-      ripple
-      scaleTo={pressScale.row}
-      style={[
-        styles.pay,
-        { backgroundColor: colors.surface, borderColor: colors.outline },
-        shadow('s1'),
-      ]}
-    >
-      <IconBadge icon={ArrowDownLeft} tone="borrowed" size={32} />
-      <View style={styles.flex}>
-        <AppText variant="secondary" color="textSecondary">
-          You&apos;ll pay
-        </AppText>
-        <View style={styles.payLine}>
-          <AppText variant="rowTitle" weight="700" tabular>
-            {formatPaise(summary.outstandingBorrowed)}
-          </AppText>
-          <AppText
-            variant="secondary"
-            color={overdue ? 'dangerText' : 'textSecondary'}
-            numberOfLines={1}
-            style={styles.flex}
-          >
-            {context}
-          </AppText>
-        </View>
-      </View>
-      <ChevronRight size={20} color={colors.textTertiary} strokeWidth={1.75} />
-    </Tappable>
-  );
-}
-
-function Attention({ items, hasOpen }: { items: LoanDto[]; hasOpen: boolean }) {
-  if (!hasOpen) {
-    return (
-      <Group>
-        <View style={styles.caughtUp}>
-          <IconBadge icon={CheckCheck} tone="success" />
-          <View style={styles.flex}>
-            <AppText variant="rowTitle">You&apos;re all caught up.</AppText>
-            <AppText variant="secondary" color="textSecondary">
-              No open loans right now.
-            </AppText>
-          </View>
-        </View>
-      </Group>
-    );
-  }
-  return (
-    <Group inset={68}>
-      {items.map((loan) => (
-        <LoanRow key={loan.id} loan={loan} onPress={openLoan} remind />
-      ))}
-    </Group>
-  );
-}
-
 export default function HomeScreen() {
+  const focused = useIsFocused();
+  return (
+    <LightThemeSurface>
+      {focused ? <StatusBar style="dark" /> : null}
+      <HomeContent />
+    </LightThemeSurface>
+  );
+}
+
+function HomeContent() {
+  const router = useRouter();
+  const openLoans = useOpenLoans();
   const { colors } = useTheme();
   const addSheet = useAddSheet();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const openLoan = useCallback((loan: LoanDto) => router.push(`/loans/${loan.id}`), [router]);
   useScrollToTop(scroll);
 
   const summary = useSummary();
   const attention = useLoanList({ status: 'outstanding', sort: 'attention' }, 5);
-  const items = attention.data?.pages[0]?.items ?? [];
-
-  const [animateIntro] = useState(() => !introPlayed);
-  useEffect(() => {
-    if (summary.data) introPlayed = true;
-  }, [summary.data]);
-
   const data = summary.data;
-  const noLoans = !!data && data.totalLent === 0 && data.totalBorrowed === 0;
-  const hasOpen = !!data && (data.outstandingLent > 0 || data.outstandingBorrowed > 0);
-  const refresh = () => {
-    void summary.refetch();
-    void attention.refetch();
-  };
+  const loans = attention.data?.pages[0]?.items ?? [];
+  const hasLoans = !!data && (data.totalLent > 0 || data.totalBorrowed > 0);
+  const hasOverdue = !!data && (data.overdueAmount > 0 || data.overdueBorrowed > 0);
+  const overdue = data
+    ? [
+        data.overdueAmount ? `${formatPaise(data.overdueAmount)} owed to you` : '',
+        data.overdueBorrowed ? `${formatPaise(data.overdueBorrowed)} you owe` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
 
-  let body: React.ReactNode;
-  if (summary.isError && !data) {
-    body = (
-      <InlineNotice
-        tone="offline"
-        message={errorCopy(summary.error)}
-        actionLabel="Retry"
-        onAction={refresh}
-      />
-    );
-  } else if (!data) {
-    body = (
-      <View style={styles.blocks} accessibilityLabel="Loading" accessibilityRole="progressbar">
-        <SkeletonBlock height={232} rounded={radius.xl} />
-        <SkeletonBlock height={64} rounded={radius.lg} />
-        <SkeletonBlock height={24} width="45%" />
-        <SkeletonList rows={3} />
-      </View>
-    );
-  } else if (noLoans) {
-    body = (
-      <EmptyState
-        illustration={<EmptyLedgerIllustration />}
-        title="A clearer way to keep track."
-        body="Record money you've lent or borrowed."
-        actionLabel="Add your first loan"
-        actionVariant="secondary"
-        onAction={addSheet.open}
-      />
-    );
-  } else {
-    const step = durations.stagger;
-    body = (
-      <View style={styles.blocks}>
-        <Rise animate={animateIntro}>
-          <SummaryHero
-            outstandingLentPaise={data.outstandingLent}
-            totalLentPaise={data.totalLent}
-            totalRepaidPaise={data.totalRepaid}
-            overduePaise={data.overdueAmount}
-            peopleOwingYou={data.peopleOwingYou}
-            countUp={animateIntro}
-            onPress={() => openLoans({ direction: 'LENT', status: 'outstanding' })}
-          />
-        </Rise>
-        {data.outstandingBorrowed > 0 ? (
-          <Rise animate={animateIntro} delay={step}>
-            <YouWillPay summary={data} />
-          </Rise>
-        ) : null}
-        <Rise animate={animateIntro} delay={step * 2}>
-          <SectionHeader
-            title="Needs attention"
-            actionLabel={hasOpen ? 'See all' : undefined}
-            onAction={() => openLoans()}
-          />
-          {attention.isPending ? (
-            <SkeletonList rows={3} />
-          ) : attention.isError ? (
-            <InlineNotice
-              tone="offline"
-              message="Couldn't load your loans."
-              actionLabel="Retry"
-              onAction={() => void attention.refetch()}
-            />
-          ) : (
-            <Attention items={items} hasOpen={hasOpen && items.length > 0} />
-          )}
-        </Rise>
-      </View>
-    );
-  }
+  const refresh = useMutation({
+    mutationFn: async () => {
+      await synchronizeLedger();
+      await Promise.all([summary.refetch(), attention.refetch()]);
+    },
+  });
 
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.canvas }]} edges={['top']}>
-      <ConnectingNotice />
-      <SyncNotice />
       <ScrollView
         ref={scroll}
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl
-            refreshing={summary.isRefetching || attention.isRefetching}
-            onRefresh={refresh}
+            refreshing={refresh.isPending}
+            onRefresh={() => refresh.mutate()}
             colors={[colors.brandPrimary]}
             progressBackgroundColor={colors.surface}
           />
         }
       >
-        <View style={styles.header}>
+        <View style={styles.topBar}>
           <Wordmark />
+          <SyncIndicator />
         </View>
-        {body}
+
+        <View style={styles.overview}>
+          <AppText variant="title" accessibilityRole="header">
+            Overview
+          </AppText>
+          {data ? (
+            <SummaryHero
+              summary={data}
+              onReceive={() => openLoans({ direction: 'LENT', status: 'outstanding' })}
+              onPay={() => openLoans({ direction: 'BORROWED', status: 'outstanding' })}
+            />
+          ) : summary.isError ? (
+            <InlineNotice
+              tone="offline"
+              message={errorCopy(summary.error)}
+              actionLabel="Retry"
+              onAction={() => refresh.mutate()}
+            />
+          ) : (
+            <View accessibilityRole="progressbar" accessibilityLabel="Loading loan balances">
+              <SkeletonBlock height={190} rounded={radius.xl} />
+            </View>
+          )}
+        </View>
+
+        <View style={styles.actions}>
+          <Button
+            label="Add a loan"
+            icon={Plus}
+            style={styles.action}
+            onPress={addSheet.openLoan}
+          />
+          <Button
+            label="New tracker"
+            icon={ClipboardList}
+            variant="tonal"
+            style={styles.action}
+            onPress={() => router.push('/trackers/new')}
+          />
+        </View>
+
+        {hasOverdue ? (
+          <Tappable
+            accessibilityRole="button"
+            accessibilityLabel={`Overdue, ${overdue}`}
+            accessibilityHint="Shows overdue loans"
+            onPress={() => openLoans({ status: 'overdue' })}
+            style={[styles.notice, { backgroundColor: colors.dangerSurface }]}
+          >
+            <IconBadge icon={CircleAlert} tone="danger" />
+            <View style={styles.fill}>
+              <AppText variant="rowTitle" color="dangerText">
+                Overdue loans
+              </AppText>
+              <AppText variant="secondary" color="dangerText">
+                {overdue}
+              </AppText>
+            </View>
+          </Tappable>
+        ) : null}
+
+        {data ? (
+          <View>
+            <SectionHeader
+              title="Open loans"
+              actionLabel={loans.length ? 'View all' : undefined}
+              onAction={() => openLoans({ status: 'outstanding' })}
+            />
+            {attention.isPending ? (
+              <SkeletonList rows={3} />
+            ) : attention.isError && !attention.data ? (
+              <InlineNotice
+                tone="offline"
+                message="Couldn’t load your loans."
+                actionLabel="Retry"
+                onAction={() => void attention.refetch()}
+              />
+            ) : loans.length ? (
+              <Group inset={64}>
+                {loans.map((loan) => (
+                  <LoanRow key={loan.id} loan={loan} onPress={openLoan} remind />
+                ))}
+              </Group>
+            ) : (
+              <View style={[styles.notice, { backgroundColor: colors.surfaceRaised }]}>
+                <IconBadge icon={CheckCheck} tone={hasLoans ? 'success' : 'neutral'} />
+                <View style={styles.fill}>
+                  <AppText variant="rowTitle">
+                    {hasLoans ? 'All loans are repaid' : 'No loans yet'}
+                  </AppText>
+                  <AppText variant="secondary" color="textSecondary">
+                    {hasLoans
+                      ? 'You can find your history in Ledger.'
+                      : 'Add money you lent or borrowed to see it here.'}
+                  </AppText>
+                  {hasLoans ? (
+                    <Button
+                      label="View loan history"
+                      variant="ghost"
+                      compact
+                      onPress={() => openLoans()}
+                    />
+                  ) : null}
+                </View>
+              </View>
+            )}
+          </View>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -231,26 +201,23 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  flex: { flex: 1 },
-  content: { paddingHorizontal: space.s5, paddingBottom: space.s10 },
-  header: { minHeight: 56, justifyContent: 'center', marginBottom: space.s2 },
-  blocks: { gap: space.s3 },
-  pay: {
+  content: { paddingHorizontal: space.s5, paddingBottom: space.s8, gap: space.s4 },
+  topBar: {
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.s3,
-    paddingHorizontal: space.s4,
-    paddingVertical: space.s3,
-    minHeight: 64,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth * 2,
+    justifyContent: 'space-between',
+    gap: space.s2,
   },
-  payLine: { flexDirection: 'row', alignItems: 'baseline', gap: space.s2 },
-  caughtUp: {
+  overview: { gap: space.s3 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s2 },
+  action: { flexGrow: 1, flexBasis: 145, paddingHorizontal: space.s3 },
+  notice: {
+    borderRadius: radius.lg,
     flexDirection: 'row',
     alignItems: 'center',
+    padding: space.s3,
     gap: space.s3,
-    padding: space.s4,
-    minHeight: 72,
+    overflow: 'hidden',
   },
 });

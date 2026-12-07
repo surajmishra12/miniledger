@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
+import { useNavigation, useRouter } from 'expo-router';
+import { ArrowLeft } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -18,11 +18,17 @@ type Props = {
 
 /** Open, shadowless header with back and utility actions (design.md §7 AppHeader). */
 export function Header({ title, back, onBack, right, large }: Props) {
+  const router = useRouter();
+  const navigation = useNavigation();
+  const goBack =
+    onBack ??
+    (() => {
+      if (navigation.canGoBack()) navigation.goBack();
+      else router.replace('/');
+    });
   return (
     <View style={styles.row}>
-      {back ? (
-        <IconButton icon={ChevronLeft} label="Back" onPress={onBack ?? (() => router.back())} />
-      ) : null}
+      {back ? <IconButton icon={ArrowLeft} label="Back" onPress={goBack} /> : null}
       {title ? (
         <AppText
           variant={large ? 'title' : 'section'}

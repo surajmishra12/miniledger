@@ -2,7 +2,7 @@
  * S14 Add sheet: decide the direction first, then open the loan form with the person picker
  * already open (design.md S14, S06). Opened from the bottom-bar Add button and empty states.
  */
-import { router } from 'expo-router';
+import { useRouter } from 'expo-router';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -21,11 +21,17 @@ import { haptics } from '@/lib/haptics';
 import { useTheme } from '@/theme/theme-provider';
 import { radius, space } from '@/theme/tokens';
 
-type AddSheetValue = { visible: boolean; open: () => void; close: () => void };
+type AddSheetValue = {
+  visible: boolean;
+  open: () => void;
+  openLoan: () => void;
+  close: () => void;
+};
 
 const AddSheetContext = createContext<AddSheetValue>({
   visible: false,
   open: () => undefined,
+  openLoan: () => undefined,
   close: () => undefined,
 });
 
@@ -50,8 +56,6 @@ function Option({
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${body}`}
       onPress={onPress}
-      ripple
-      scaleTo={0.985}
       style={[styles.option, { backgroundColor: colors.surface, borderColor: colors.outline }]}
     >
       <IconBadge icon={icon} tone={tone} size={44} />
@@ -67,13 +71,24 @@ function Option({
 }
 
 export function AddSheetProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
   const [visible, setVisible] = useState(false);
+  const [loansOnly, setLoansOnly] = useState(false);
   const open = useCallback(() => {
     haptics.impact();
+    setLoansOnly(false);
+    setVisible(true);
+  }, []);
+  const openLoan = useCallback(() => {
+    haptics.impact();
+    setLoansOnly(true);
     setVisible(true);
   }, []);
   const close = useCallback(() => setVisible(false), []);
-  const value = useMemo(() => ({ visible, open, close }), [visible, open, close]);
+  const value = useMemo(
+    () => ({ visible, open, openLoan, close }),
+    [visible, open, openLoan, close],
+  );
 
   const choose = (direction: 'LENT' | 'BORROWED') => {
     setVisible(false);
@@ -83,7 +98,11 @@ export function AddSheetProvider({ children }: { children: ReactNode }) {
   return (
     <AddSheetContext.Provider value={value}>
       {children}
-      <BottomSheet visible={visible} title="Add" onClose={close}>
+      <BottomSheet
+        visible={visible}
+        title={loansOnly ? 'Add a loan' : 'Add to your ledger'}
+        onClose={close}
+      >
         <View style={styles.group}>
           <Option
             icon={ArrowUpRight}
@@ -99,16 +118,18 @@ export function AddSheetProvider({ children }: { children: ReactNode }) {
             body="You owe someone"
             onPress={() => choose('BORROWED')}
           />
-          <Option
-            icon={ListChecks}
-            tone="neutral"
-            title="New tracker"
-            body="Track installments toward a total"
-            onPress={() => {
-              close();
-              router.push('/trackers/new');
-            }}
-          />
+          {!loansOnly ? (
+            <Option
+              icon={ListChecks}
+              tone="neutral"
+              title="New tracker"
+              body="Track installments toward a total"
+              onPress={() => {
+                close();
+                router.push('/trackers/new');
+              }}
+            />
+          ) : null}
         </View>
       </BottomSheet>
     </AddSheetContext.Provider>

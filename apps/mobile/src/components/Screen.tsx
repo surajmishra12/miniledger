@@ -10,10 +10,7 @@ import {
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme/theme-provider';
-import { SyncNotice } from '@/features/ledger/SyncNotice';
 import { space } from '@/theme/tokens';
-
-import { ConnectingNotice } from './ConnectingNotice';
 
 type Props = {
   children: ReactNode;
@@ -28,7 +25,7 @@ type Props = {
   refreshing?: boolean;
 };
 
-/** Page shell: canvas background, safe areas, 20dp gutters, cold-start notice. */
+/** Page shell with safe areas, consistent gutters and a tonal action footer. */
 export function Screen({
   children,
   scroll,
@@ -63,11 +60,16 @@ export function Screen({
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.canvas }]} edges={edges}>
       <KeyboardAvoidingView style={styles.fill} behavior="padding">
-        <ConnectingNotice />
-        <SyncNotice />
         {body}
         {footer ? (
-          <View style={[styles.footer, { backgroundColor: colors.canvas }]}>{footer}</View>
+          <View
+            style={[
+              styles.footer,
+              { backgroundColor: colors.surfaceRaised, borderTopColor: colors.outline },
+            ]}
+          >
+            {footer}
+          </View>
         ) : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -77,5 +79,10 @@ export function Screen({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { paddingHorizontal: space.s5, paddingBottom: space.s6, gap: space.s4 },
-  footer: { paddingHorizontal: space.s5, paddingTop: space.s3, paddingBottom: space.s4 },
+  footer: {
+    paddingHorizontal: space.s5,
+    paddingTop: space.s3,
+    paddingBottom: space.s4,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
 });

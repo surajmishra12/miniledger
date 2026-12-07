@@ -2,7 +2,7 @@
  * The only way the app talks to the API (architecture.md §9.2).
  * - Adds the bearer token and a request ID.
  * - Refreshes the session once (single-flight) on UNAUTHENTICATED and retries the same request.
- * - Times out after 75 s; reports "slow" after 3 s.
+ * - Times out after 75 s.
  * - Validates every response with the shared Zod schema.
  */
 import { tokenPairDtoSchema, type ErrorCode } from '@miniledger/shared';
@@ -10,11 +10,9 @@ import { randomUUID } from 'expo-crypto';
 import type { z } from 'zod';
 
 import { API_URL } from './config';
-import { markSlow } from './connectivity';
 import { clearSession, saveSession, type StoredSession } from './session-store';
 
 const TIMEOUT_MS = 75_000;
-const SLOW_MS = 3_000;
 const REFRESH_EARLY_MS = 30_000;
 
 export class ApiError extends Error {
@@ -64,10 +62,6 @@ type RequestOptions = {
 async function send(path: string, options: RequestOptions, token?: string): Promise<Response> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  let finishSlow: (() => void) | null = null;
-  const slowTimer = setTimeout(() => {
-    finishSlow = markSlow();
-  }, SLOW_MS);
 
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -87,8 +81,6 @@ async function send(path: string, options: RequestOptions, token?: string): Prom
     throw new NetworkError(controller.signal.aborted ? 'timeout' : 'offline');
   } finally {
     clearTimeout(timeout);
-    clearTimeout(slowTimer);
-    (finishSlow as (() => void) | null)?.();
   }
 }
 

@@ -6,7 +6,7 @@ import {
   type TrackerActivityInput,
 } from '@miniledger/shared';
 import { useMutation } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
@@ -19,6 +19,7 @@ import { SkeletonList } from '@/components/Skeleton';
 import { TextField } from '@/components/TextField';
 import { recordActivity, useTracker } from '@/features/trackers/api';
 import { errorCopy } from '@/lib/error-copy';
+import { haptics } from '@/lib/haptics';
 import { deviceToday } from '@/lib/format';
 
 const titles = {
@@ -38,6 +39,7 @@ function ActivityForm({
   mode: Mode;
   paymentId: string;
 }) {
+  const router = useRouter();
   const payment = trackerPayments(tracker).get(paymentId);
   const today = deviceToday();
   const [version] = useState(tracker.version);
@@ -60,9 +62,11 @@ function ActivityForm({
         const next: Record<string, string> = {};
         for (const issue of checked.error.issues) next[String(issue.path[0])] ??= issue.message;
         setErrors(next);
+        haptics.error();
         return;
       }
       await recordActivity(tracker.id, version, body);
+      haptics.success();
       router.back();
     },
   });
@@ -81,7 +85,16 @@ function ActivityForm({
       footer={
         available ? (
           <Button
-            label={mode === 'void' ? 'Void payment' : 'Save'}
+            label={
+              mode === 'void'
+                ? 'Void payment'
+                : mode === 'refund'
+                  ? 'Save refund'
+                  : mode === 'correction'
+                    ? 'Save correction'
+                    : 'Save payment'
+            }
+            loadingLabel="Saving…"
             loading={save.isPending}
             variant={mode === 'void' ? 'destructive' : 'primary'}
             onPress={() => void submit()}

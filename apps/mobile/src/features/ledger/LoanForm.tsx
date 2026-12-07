@@ -12,7 +12,7 @@ import {
   type LoanDto,
 } from '@miniledger/shared';
 import { useMutation } from '@tanstack/react-query';
-import { router, usePreventRemove } from 'expo-router';
+import { usePreventRemove, useRouter } from 'expo-router';
 import { ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
@@ -148,6 +148,7 @@ function RecentPeople({ onPick }: { onPick: (choice: PersonChoice) => void }) {
 }
 
 export function LoanForm(props: Props) {
+  const router = useRouter();
   const { colors } = useTheme();
   const snackbar = useSnackbar();
   const editing = props.mode === 'edit' ? props.loan : null;

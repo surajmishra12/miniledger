@@ -3,19 +3,19 @@
  * (design.md S05). This is the brief's "loan list with overdue highlighted".
  */
 import type { LoanDto } from '@miniledger/shared';
-import { router, useLocalSearchParams, useScrollToTop } from 'expo-router';
+import { useLocalSearchParams, useRouter, useScrollToTop } from 'expo-router';
 import {
-  ArrowUpDown,
   CalendarClock,
   CheckCheck,
   CircleAlert,
+  SlidersHorizontal,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Pressable,
+  Keyboard,
   RefreshControl,
   StyleSheet,
   View,
@@ -25,7 +25,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
-import { ConnectingNotice } from '@/components/ConnectingNotice';
 import { EmptyState } from '@/components/EmptyState';
 import { FilterChips } from '@/components/FilterChips';
 import { InlineNotice } from '@/components/InlineNotice';
@@ -35,11 +34,9 @@ import { SearchField } from '@/components/SearchField';
 import { SectionHeader } from '@/components/SectionHeader';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { SkeletonList } from '@/components/Skeleton';
-import { Divider } from '@/components/Surface';
 import { Header } from '@/components/Header';
 import { useAddSheet } from '@/features/ledger/AddSheet';
 import { useLoanList, useSummary, type LoanFilters } from '@/features/ledger/api';
-import { SyncNotice } from '@/features/ledger/SyncNotice';
 import { TrackerList } from '@/features/trackers/TrackerList';
 import { EmptyLedgerIllustration } from '@/features/ledger/illustrations';
 import {
@@ -50,11 +47,13 @@ import {
 } from '@/features/ledger/sections';
 import { useDebounced } from '@/lib/hooks';
 import { useTheme } from '@/theme/theme-provider';
-import { radius, space, type ColorTokens } from '@/theme/tokens';
+import { space, type ColorTokens } from '@/theme/tokens';
 
 type Direction = 'ALL' | 'LENT' | 'BORROWED';
 type Status = 'all' | 'outstanding' | 'overdue' | 'repaid';
 type Sort = LoanFilters['sort'];
+type LoanSelection = { direction: Direction; status: Status; sort: Sort };
+const DEFAULT_SELECTION: LoanSelection = { direction: 'ALL', status: 'all', sort: 'attention' };
 
 const SORTS: { value: Sort; label: string }[] = [
   { value: 'attention', label: 'Needs attention' },
@@ -72,41 +71,38 @@ const SECTIONS: Record<
   repaid: { title: 'Repaid', icon: CheckCheck, color: 'textSecondary' },
 };
 
-const openLoan = (loan: LoanDto) => router.push(`/loans/${loan.id}`);
-
-type Row = { kind: 'title' } | { kind: 'filters' } | { kind: 'state' } | ListItem<LoanDto>;
-
 const isDirection = (v: unknown): v is Direction => v === 'ALL' || v === 'LENT' || v === 'BORROWED';
 const isStatus = (v: unknown): v is Status =>
   v === 'all' || v === 'outstanding' || v === 'overdue' || v === 'repaid';
 
-function LoansScreen() {
+function LoansScreen({
+  selection,
+  onSelect,
+  search,
+  onSearch,
+  handover,
+}: {
+  selection: LoanSelection;
+  onSelect: (next: LoanSelection) => void;
+  search: string;
+  onSearch: (text: string) => void;
+  handover?: string;
+}) {
   const { colors } = useTheme();
+  const router = useRouter();
+  const openLoan = useCallback((loan: LoanDto) => router.push(`/loans/${loan.id}`), [router]);
   const addSheet = useAddSheet();
-  const params = useLocalSearchParams<{ direction?: string; status?: string; f?: string }>();
-  const list = useRef<FlatList<Row>>(null);
+  const list = useRef<FlatList<ListItem<LoanDto>>>(null);
   useScrollToTop(list);
 
-  const [direction, setDirection] = useState<Direction>('ALL');
-  const [status, setStatus] = useState<Status>('all');
-  const [sort, setSort] = useState<Sort>('attention');
-  const [search, setSearch] = useState('');
-  const [sortOpen, setSortOpen] = useState(false);
+  const { direction, status, sort } = selection;
+  const [draft, setDraft] = useState(selection);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const debouncedSearch = useDebounced(search.trim());
 
-  // Filters handed over from Home tiles and "See all" (design.md §5.1): applied once per
-  // hand-over nonce, during render, so the first frame already shows the filtered list.
-  const [appliedHandOver, setAppliedHandOver] = useState<string | undefined>(undefined);
-  if (params.f && params.f !== appliedHandOver) {
-    setAppliedHandOver(params.f);
-    setDirection(isDirection(params.direction) ? params.direction : 'ALL');
-    setStatus(isStatus(params.status) ? params.status : 'all');
-    setSearch('');
-    setSort('attention');
-  }
   useEffect(() => {
-    if (params.f) list.current?.scrollToOffset({ offset: 0, animated: false });
-  }, [params.f]);
+    if (handover) list.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [handover]);
 
   const filters: LoanFilters = {
     sort,
@@ -115,6 +111,10 @@ function LoansScreen() {
     ...(debouncedSearch ? { search: debouncedSearch } : {}),
   };
   const narrowed = filterSummary(filters);
+  const filtersLabel = filterSummary({ direction: filters.direction, status: filters.status });
+  const sortLabel = SORTS.find((option) => option.value === sort)?.label;
+  const activeCount =
+    Number(direction !== 'ALL') + Number(status !== 'all') + Number(sort !== 'attention');
 
   const summary = useSummary();
   const loans = useLoanList(filters);
@@ -136,17 +136,12 @@ function LoansScreen() {
   const noLoansAtAll =
     !!summary.data && summary.data.totalLent === 0 && summary.data.totalBorrowed === 0;
 
-  const rows = useMemo<Row[]>(() => {
-    const out: Row[] = [{ kind: 'title' }, { kind: 'filters' }];
-    if (loanItems.length === 0) out.push({ kind: 'state' });
-    out.push(...buildLoanItems(loanItems, sort === 'attention'));
-    return out;
-  }, [loanItems, sort]);
+  const rows = useMemo(() => buildLoanItems(loanItems, sort === 'attention'), [loanItems, sort]);
 
   const clearFilters = () => {
-    setDirection('ALL');
-    setStatus('all');
-    setSearch('');
+    onSelect(DEFAULT_SELECTION);
+    onSearch('');
+    list.current?.scrollToOffset({ offset: 0, animated: false });
   };
 
   const filtersBlock = (
@@ -156,70 +151,58 @@ function LoansScreen() {
         { backgroundColor: colors.canvas, borderBottomColor: colors.outline },
       ]}
     >
-      <SearchField
-        value={search}
-        onChangeText={setSearch}
-        placeholder="Search by name"
-        accessibilityLabel="Search loans by name"
-      />
-      <SegmentedControl
-        label="Direction"
-        value={direction}
-        onChange={setDirection}
-        options={[
-          { value: 'ALL', label: 'All' },
-          { value: 'LENT', label: 'Lent' },
-          { value: 'BORROWED', label: 'Borrowed' },
-        ]}
-      />
-      <FilterChips
-        label="Status"
-        value={status}
-        onChange={setStatus}
-        options={[
-          { value: 'all', label: 'All' },
-          { value: 'outstanding', label: 'Outstanding' },
-          { value: 'overdue', label: 'Overdue' },
-          { value: 'repaid', label: 'Repaid' },
-        ]}
-      />
-      {narrowed ? (
-        <View style={styles.narrowed}>
-          <AppText variant="secondary" color="textSecondary" numberOfLines={1} style={styles.flex}>
-            {narrowed}
-          </AppText>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Clear filters"
-            hitSlop={10}
-            onPress={clearFilters}
-          >
-            <AppText variant="button" color="brandPrimary">
-              Clear
-            </AppText>
-          </Pressable>
+      <View style={styles.searchRow}>
+        <View style={styles.search}>
+          <SearchField
+            value={search}
+            onChangeText={(text) => {
+              onSearch(text);
+              list.current?.scrollToOffset({ offset: 0, animated: false });
+            }}
+            placeholder="Search loans"
+            accessibilityLabel="Search loans by name"
+          />
         </View>
+        <Button
+          label={activeCount ? `Filters (${activeCount})` : 'Filters'}
+          accessibilityHint="Opens direction, status and sort options"
+          icon={SlidersHorizontal}
+          variant={activeCount ? 'primary' : 'secondary'}
+          compact
+          onPress={() => {
+            Keyboard.dismiss();
+            setDraft(selection);
+            setFiltersOpen(true);
+          }}
+        />
+      </View>
+      {activeCount ? (
+        <AppText variant="secondary" color="textSecondary">
+          {[filtersLabel, sort !== 'attention' ? `Sorted by ${sortLabel?.toLowerCase()}` : null]
+            .filter(Boolean)
+            .join(' · ')}
+        </AppText>
       ) : null}
     </View>
   );
 
   const state = loans.isPending ? (
     <SkeletonList />
-  ) : loans.isError ? (
+  ) : loans.isError && !loans.data ? (
     <InlineNotice
       tone="offline"
       message="Couldn't load your loans."
       actionLabel="Retry"
       onAction={() => void loans.refetch()}
     />
-  ) : noLoansAtAll && !narrowed ? (
+  ) : !narrowed && (noLoansAtAll || loans.isSuccess) ? (
     <EmptyState
       illustration={<EmptyLedgerIllustration />}
-      title="A clearer way to keep track."
+      title="No loans yet"
       body="Record money you've lent or borrowed."
       actionLabel="Add your first loan"
       actionVariant="secondary"
-      onAction={addSheet.open}
+      onAction={addSheet.openLoan}
     />
   ) : (
     <EmptyState
@@ -231,68 +214,27 @@ function LoansScreen() {
     />
   );
 
-  const renderItem = ({ item }: { item: Row }) => {
+  const renderItem = ({ item }: { item: ListItem<LoanDto> }) => {
     switch (item.kind) {
-      case 'title':
-        return (
-          <View style={styles.titleRow}>
-            <AppText variant="section" accessibilityRole="header">
-              Loans
-            </AppText>
-            <Button
-              variant="ghost"
-              compact
-              icon={ArrowUpDown}
-              label={SORTS.find((s) => s.value === sort)?.label ?? 'Sort'}
-              accessibilityHint="Changes the sort order"
-              onPress={() => setSortOpen(true)}
-            />
-          </View>
-        );
-      case 'filters':
-        return filtersBlock;
-      case 'state':
-        return <View style={styles.state}>{state}</View>;
       case 'section': {
         const s = SECTIONS[item.section];
         return <SectionHeader variant="overline" title={s.title} icon={s.icon} color={s.color} />;
       }
       case 'loan':
-        return (
-          <View
-            style={[
-              styles.rowWrap,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.outline,
-                borderTopWidth: item.first ? 1 : 0,
-                borderTopLeftRadius: item.first ? radius.lg : 0,
-                borderTopRightRadius: item.first ? radius.lg : 0,
-                borderBottomWidth: item.last ? 1 : 0,
-                borderBottomLeftRadius: item.last ? radius.lg : 0,
-                borderBottomRightRadius: item.last ? radius.lg : 0,
-                marginTop: item.first && sort !== 'attention' ? space.s3 : 0,
-              },
-            ]}
-          >
-            <LoanRow loan={item.loan} onPress={openLoan} />
-            {item.last ? null : <Divider inset={68} />}
-          </View>
-        );
+        return <LoanRow loan={item.loan} onPress={openLoan} compact separated={!item.last} />;
     }
   };
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.canvas }]}>
-      <ConnectingNotice />
+      {/* The toolbar is always pinned. Keeping it outside the list avoids a scroll-driven transform. */}
+      {filtersBlock}
       <FlatList
         ref={list}
         data={rows}
-        keyExtractor={(row) =>
-          row.kind === 'loan' ? row.loan.id : row.kind === 'section' ? `s-${row.section}` : row.kind
-        }
+        keyExtractor={(row) => (row.kind === 'loan' ? row.loan.id : `s-${row.section}`)}
         renderItem={renderItem}
-        stickyHeaderIndices={[1]}
+        ListEmptyComponent={<View style={styles.state}>{state}</View>}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         onEndReachedThreshold={0.4}
@@ -329,19 +271,64 @@ function LoansScreen() {
         contentContainerStyle={styles.content}
       />
 
-      <BottomSheet visible={sortOpen} title="Sort loans" onClose={() => setSortOpen(false)}>
-        <View accessibilityRole="radiogroup">
-          {SORTS.map((option) => (
-            <RadioRow
-              key={option.value}
-              label={option.label}
-              selected={sort === option.value}
-              onPress={() => {
-                setSort(option.value);
-                setSortOpen(false);
-              }}
-            />
-          ))}
+      <BottomSheet visible={filtersOpen} title="Loan filters" onClose={() => setFiltersOpen(false)}>
+        <View style={styles.filterGroup}>
+          <AppText variant="rowTitle" accessibilityRole="header">
+            Direction
+          </AppText>
+          <FilterChips
+            label="Direction"
+            value={draft.direction}
+            onChange={(value) => setDraft({ ...draft, direction: value })}
+            options={[
+              { value: 'ALL', label: 'All' },
+              { value: 'LENT', label: 'Lent' },
+              { value: 'BORROWED', label: 'Borrowed' },
+            ]}
+          />
+        </View>
+        <View style={styles.filterGroup}>
+          <AppText variant="rowTitle" accessibilityRole="header">
+            Status
+          </AppText>
+          <FilterChips
+            label="Status"
+            value={draft.status}
+            onChange={(value) => setDraft({ ...draft, status: value })}
+            options={[
+              { value: 'all', label: 'All' },
+              { value: 'outstanding', label: 'Outstanding' },
+              { value: 'overdue', label: 'Overdue' },
+              { value: 'repaid', label: 'Repaid' },
+            ]}
+          />
+        </View>
+        <View style={styles.filterGroup}>
+          <AppText variant="rowTitle" accessibilityRole="header">
+            Sort by
+          </AppText>
+          <View accessibilityRole="radiogroup" accessibilityLabel="Sort by">
+            {SORTS.map((option) => (
+              <RadioRow
+                key={option.value}
+                label={option.label}
+                selected={draft.sort === option.value}
+                onPress={() => setDraft({ ...draft, sort: option.value })}
+              />
+            ))}
+          </View>
+        </View>
+        <View style={styles.filterActions}>
+          <Button label="Reset" variant="ghost" onPress={() => setDraft(DEFAULT_SELECTION)} />
+          <Button
+            label="Apply filters"
+            style={styles.fill}
+            onPress={() => {
+              onSelect(draft);
+              setFiltersOpen(false);
+              list.current?.scrollToOffset({ offset: 0, animated: false });
+            }}
+          />
         </View>
       </BottomSheet>
     </View>
@@ -350,53 +337,75 @@ function LoansScreen() {
 
 export default function LedgerScreen() {
   const { colors } = useTheme();
-  const params = useLocalSearchParams<{ f?: string }>();
+  const params = useLocalSearchParams<{ f?: string; direction?: string; status?: string }>();
   const [view, setView] = useState<'loans' | 'trackers'>('loans');
-  const [handover, setHandover] = useState(params.f);
+  const [selection, setSelection] = useState(DEFAULT_SELECTION);
+  const [search, setSearch] = useState('');
+  const [trackerSearch, setTrackerSearch] = useState('');
+  const [trackerFilter, setTrackerFilter] = useState<'active' | 'archived'>('active');
+  const [handover, setHandover] = useState<string>();
   if (params.f !== handover) {
     setHandover(params.f);
-    if (params.f) setView('loans');
+    if (params.f) {
+      setView('loans');
+      setSearch('');
+      setSelection({
+        direction: isDirection(params.direction) ? params.direction : 'ALL',
+        status: isStatus(params.status) ? params.status : 'all',
+        sort: 'attention',
+      });
+    }
   }
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.canvas }]} edges={['top']}>
-      <SyncNotice />
       <View style={{ paddingHorizontal: space.s5, paddingBottom: space.s3 }}>
         <Header title="Ledger" large />
         <SegmentedControl
           label="Ledger view"
           value={view}
-          onChange={setView}
+          onChange={(next) => {
+            Keyboard.dismiss();
+            setView(next);
+          }}
           options={[
             { value: 'loans', label: 'Loans' },
             { value: 'trackers', label: 'Trackers' },
           ]}
         />
       </View>
-      {view === 'loans' ? <LoansScreen /> : <TrackerList />}
+      {view === 'loans' ? (
+        <LoansScreen
+          selection={selection}
+          onSelect={setSelection}
+          search={search}
+          onSearch={setSearch}
+          handover={handover}
+        />
+      ) : (
+        <TrackerList
+          search={trackerSearch}
+          onSearch={setTrackerSearch}
+          filter={trackerFilter}
+          onFilter={setTrackerFilter}
+        />
+      )}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  flex: { flex: 1 },
   content: { paddingHorizontal: space.s5, paddingBottom: space.s10 },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 56,
-  },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: space.s2, flexWrap: 'wrap' },
+  search: { flexGrow: 1, flexBasis: 140 },
   filters: {
-    gap: space.s3,
-    paddingTop: space.s2,
+    gap: space.s2,
     paddingBottom: space.s3,
-    marginHorizontal: -space.s5,
     paddingHorizontal: space.s5,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  narrowed: { flexDirection: 'row', alignItems: 'center', gap: space.s3, minHeight: 24 },
-  rowWrap: { borderLeftWidth: 1, borderRightWidth: 1, overflow: 'hidden' },
+  filterGroup: { gap: space.s2 },
+  filterActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s2 },
   state: { marginTop: space.s2 },
   footer: { minHeight: space.s10, alignItems: 'center', justifyContent: 'center' },
 });

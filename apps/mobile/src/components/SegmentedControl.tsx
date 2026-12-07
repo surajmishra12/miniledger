@@ -24,7 +24,7 @@ export function SegmentedControl<T extends string>({
   label,
   disabled,
 }: Props<T>) {
-  const { colors } = useTheme();
+  const { colors, ripple } = useTheme();
   return (
     <View
       accessibilityRole="radiogroup"
@@ -39,22 +39,24 @@ export function SegmentedControl<T extends string>({
             accessibilityRole="radio"
             accessibilityLabel={option.label}
             accessibilityState={{ selected, disabled }}
+            android_ripple={{ color: ripple }}
             disabled={disabled}
             onPress={() => {
-              if (!selected) haptics.selection();
+              if (selected) return;
+              haptics.selection();
               onChange(option.value);
             }}
-            style={[
+            style={({ pressed }) => [
               styles.segment,
-              selected && {
-                backgroundColor: colors.surfaceRaised,
-                borderColor: colors.outline,
-                borderWidth: 1,
+              {
+                backgroundColor: selected || pressed ? colors.brandSubtle : 'transparent',
+                borderColor: selected ? colors.outline : 'transparent',
               },
             ]}
           >
             <AppText
               variant="button"
+              align="center"
               color={disabled ? 'textTertiary' : selected ? 'brandPrimary' : 'textSecondary'}
             >
               {option.label}
@@ -70,10 +72,13 @@ const styles = StyleSheet.create({
   track: { flexDirection: 'row', borderRadius: radius.md, padding: 3, gap: 3 },
   segment: {
     flex: 1,
-    minHeight: MIN_TOUCH_TARGET - 6,
+    minHeight: MIN_TOUCH_TARGET,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    overflow: 'hidden',
     borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space.s2,
+    paddingVertical: space.s1,
   },
 });

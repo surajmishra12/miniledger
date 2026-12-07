@@ -47,3 +47,29 @@ The comparison used the same API 35 emulator with host graphics, 120 cached loan
 | Delayed row press feedback | 184 / 658 (28.0%) | 57–69 ms |
 
 Texture caching and simpler row drawing also increased missed frame deadlines in their comparisons. All experimental UI changes were reverted. The scrolling jank remains reproducible on the emulator. Physical-device performance remains unmeasured.
+
+## Material 3 loan-list verification
+
+The monochrome redesign uses solid tonal surfaces, simpler loan rows, and native Android ripple feedback. The same API 35 emulator, cached 120-loan ledger, and six-swipe pass were used to compare the pre-redesign UI with the final Material UI. The comparison ran the old build before and after the new build, with a warm-up after each install.
+
+| Build | Janky frames over four passes | Per-pass 95th-percentile frame time |
+| --- | ---: | ---: |
+| Before the Material redesign | 251 / 620 (40.5%) | 65–69 ms |
+| Monochrome Material UI | 172 / 690 (24.9%) | 57–61 ms |
+
+Frame timings vary with emulator load. These results show improvement in this run, with scrolling jank still observable. Physical devices were outside this check.
+
+## Ledger drawing follow-up
+
+The later trace again pointed to RenderThread. Before the fix, the median command flush was 32.9 ms and the median scroll callback was 2.2 ms. Moving the search and filter toolbar outside the list eliminated the sampled header prop updates, but that change alone produced more janky frames in its paired run.
+
+The final layout keeps the toolbar stationary and uses text, a balance, and a single divider for each Ledger loan row. The trace showed 1.7 clip commands per captured draw frame, down from 10.5, and median command flush fell to 13.7 ms. Home and person-detail loan rows retain their direction badges.
+
+The benchmark used the same API 35 emulator, 120 cached loans, release Hermes builds, and six alternating 350 ms swipes per pass. Each build ran four measured passes with counters reset per pass. The baseline ran before and after the candidate.
+
+| Build | Janky frames over four passes | Per-pass 95th-percentile frame time |
+| --- | ---: | ---: |
+| Previous Home and navigation build | 304 / 511 (59.5%) | 69–117 ms |
+| Fixed toolbar and simplified Ledger rows | 240 / 614 (39.1%) | 57–65 ms |
+
+The baseline jank rate varied from 44.4% to 81.3% by pass, and the revised build ranged from 37.5% to 42.4%. Some frame deadlines are still missed. Physical-device performance remains unmeasured.

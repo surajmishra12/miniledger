@@ -1,21 +1,19 @@
 /**
- * Welcome-page art (design.md S00, §10.2): flat, faceless, brand palette plus the semantic
- * green / rose in small doses. Every piece sits on a soft `surfaceMuted` disc.
+ * Welcome-page art in grayscale, with semantic colors for financial states.
  */
 import Svg, { Circle, ClipPath, Defs, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { useTheme } from '@/theme/theme-provider';
 
 const BRAND = {
-  terracotta: '#C65A3A',
-  terracottaDeep: '#A9472C',
-  espresso: '#4A2620',
-  cream: '#F3E6D2',
-  skin: '#E2AD86',
-  skinShade: '#C98F68',
-  coin: '#E9AE45',
-  coinRim: '#B67A1C',
-  coinInk: '#5A3410',
+  midGray: '#747477',
+  charcoal: '#262629',
+  paleGray: '#E5E5E7',
+  skin: '#C7C7CA',
+  skinShade: '#AAAAAE',
+  coin: '#DADADC',
+  coinRim: '#89898D',
+  coinInk: '#343437',
 } as const;
 
 const W = 280;
@@ -71,7 +69,7 @@ function Arm({ sleeve }: { sleeve: string }) {
   return (
     <G>
       <Path d="M-6 158 C30 146 62 134 92 122 L102 146 C70 158 36 170 -6 182 Z" fill={sleeve} />
-      <Path d="M88 118 L104 112 L114 138 L98 144 Z" fill={BRAND.cream} />
+      <Path d="M88 118 L104 112 L114 138 L98 144 Z" fill={BRAND.paleGray} />
       <Path
         d="M106 114 C116 106 130 104 136 110 C141 115 139 123 131 126 L112 134 Z"
         fill={BRAND.skin}
@@ -92,9 +90,9 @@ export function HandoverArt({ width }: { width: number }) {
         </ClipPath>
       </Defs>
       <G clipPath="url(#handover-disc)">
-        <Arm sleeve={BRAND.terracotta} />
+        <Arm sleeve={BRAND.midGray} />
         <G transform={`translate(${W},0) scale(-1,1)`}>
-          <Arm sleeve={BRAND.espresso} />
+          <Arm sleeve={BRAND.charcoal} />
         </G>
       </G>
       <Coin cx={140} cy={86} r={22} />
@@ -163,7 +161,7 @@ export function LedgerArt({ width }: { width: number }) {
           width={14}
           height={10}
           rx={5}
-          fill={BRAND.cream}
+          fill={BRAND.paleGray}
           stroke={colors.outline}
         />
       ))}
@@ -181,7 +179,7 @@ export function LedgerArt({ width }: { width: number }) {
           stroke={colors.outline}
           strokeWidth={1.5}
         />
-        <Path d="M0 12 Q0 0 12 0 H44 Q56 0 56 12 V18 H0 Z" fill={BRAND.terracotta} />
+        <Path d="M0 12 Q0 0 12 0 H44 Q56 0 56 12 V18 H0 Z" fill={BRAND.midGray} />
         <SvgText x={28} y={14} fontSize={10} fontWeight="700" fill="#FFFFFF" textAnchor="middle">
           FRI
         </SvgText>

@@ -29,7 +29,11 @@ export const TextField = forwardRef<TextInputRef, TextFieldProps>(function TextF
 
   return (
     <View style={styles.wrap}>
-      <AppText variant="secondary" color="textSecondary">
+      <AppText
+        variant="secondary"
+        weight="600"
+        color={error ? 'dangerText' : focused ? 'brandPrimary' : 'textSecondary'}
+      >
         {label}
       </AppText>
       <View
@@ -37,7 +41,6 @@ export const TextField = forwardRef<TextInputRef, TextFieldProps>(function TextF
           styles.box,
           {
             borderColor,
-            borderWidth: focused || error ? 2 : 1,
             backgroundColor: editable ? colors.surface : colors.surfaceMuted,
           },
         ]}
@@ -91,6 +94,7 @@ const styles = StyleSheet.create({
   box: {
     minHeight: 56,
     borderRadius: radius.md,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: space.s4,

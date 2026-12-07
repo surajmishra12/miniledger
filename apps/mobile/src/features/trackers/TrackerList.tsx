@@ -1,30 +1,38 @@
 import { formatPaise, trackerBalance } from '@miniledger/shared';
-import { router } from 'expo-router';
-import { ChevronRight } from 'lucide-react-native';
-import { useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, Plus } from 'lucide-react-native';
 import { FlatList, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
+import { EmptyState } from '@/components/EmptyState';
+import { IconBadge } from '@/components/IconBadge';
 import { InlineNotice } from '@/components/InlineNotice';
 import { SearchField } from '@/components/SearchField';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { SkeletonList } from '@/components/Skeleton';
 import { Tappable } from '@/components/Tappable';
-import { synchronizeLedger, useSyncStatus } from '@/features/ledger/local-store';
+import { synchronizeLedger } from '@/features/ledger/local-store';
 import { errorCopy } from '@/lib/error-copy';
 import { deviceToday } from '@/lib/format';
 import { useTheme } from '@/theme/theme-provider';
-import { space } from '@/theme/tokens';
+import { radius, space } from '@/theme/tokens';
 
 import { useTrackers } from './api';
 
-export function TrackerList() {
+type Props = {
+  search: string;
+  onSearch: (text: string) => void;
+  filter: 'active' | 'archived';
+  onFilter: (filter: 'active' | 'archived') => void;
+};
+
+export function TrackerList({ search, onSearch, filter, onFilter }: Props) {
+  const router = useRouter();
+  const newTracker = () => router.push('/trackers/new');
   const { colors } = useTheme();
   const query = useTrackers();
-  const sync = useSyncStatus();
-  const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<'active' | 'archived'>('active');
   const needle = search.trim().toLowerCase();
   const today = deviceToday();
   const rows = query.data?.filter(
@@ -33,75 +41,119 @@ export function TrackerList() {
       (tracker.name.toLowerCase().includes(needle) ||
         tracker.personName?.toLowerCase().includes(needle)),
   );
-  const refresh = () => void synchronizeLedger().then(() => query.refetch());
+  const refresh = useMutation({
+    mutationFn: async () => {
+      await synchronizeLedger();
+      await query.refetch();
+    },
+  });
+  const showFirstTracker = query.isSuccess && !rows?.length && !needle && filter === 'active';
   return (
     <FlatList
       data={rows ?? []}
       keyExtractor={(tracker) => tracker.id}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
-      refreshing={sync.busy}
-      onRefresh={refresh}
+      keyboardDismissMode="on-drag"
+      refreshing={refresh.isPending}
+      onRefresh={() => refresh.mutate()}
       ListHeaderComponent={
         <View style={styles.controls}>
-          <SearchField
-            accessibilityLabel="Search trackers"
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Search trackers"
-          />
+          <View style={styles.searchRow}>
+            <View style={styles.search}>
+              <SearchField
+                accessibilityLabel="Search trackers"
+                value={search}
+                onChangeText={onSearch}
+                placeholder="Search trackers"
+              />
+            </View>
+            {!showFirstTracker ? (
+              <Button label="New tracker" icon={Plus} compact onPress={newTracker} />
+            ) : null}
+          </View>
           <SegmentedControl
             label="Trackers to show"
             value={filter}
-            onChange={setFilter}
+            onChange={onFilter}
             options={[
               { value: 'active', label: 'Active' },
               { value: 'archived', label: 'Archived' },
             ]}
           />
-          <Button label="New tracker" compact onPress={() => router.push('/trackers/new')} />
         </View>
       }
       ListEmptyComponent={
         query.isPending ? (
           <SkeletonList rows={3} />
-        ) : query.isError ? (
-          <InlineNotice message={errorCopy(query.error)} actionLabel="Retry" onAction={refresh} />
+        ) : query.isError && !query.data ? (
+          <InlineNotice
+            message={errorCopy(query.error)}
+            actionLabel="Retry"
+            onAction={() => refresh.mutate()}
+          />
+        ) : needle ? (
+          <EmptyState
+            title="No matching trackers"
+            body="Search by tracker name or person."
+            actionLabel="Clear search"
+            actionVariant="secondary"
+            onAction={() => onSearch('')}
+          />
+        ) : filter === 'archived' ? (
+          <EmptyState
+            title="No archived trackers"
+            body="Archived trackers keep their payment history here."
+            actionLabel="Show active trackers"
+            actionVariant="secondary"
+            onAction={() => onFilter('active')}
+          />
         ) : (
-          <AppText color="textSecondary">
-            {needle
-              ? 'No matching trackers.'
-              : filter === 'archived'
-                ? 'No archived trackers.'
-                : 'Create a tracker for an amount you expect to receive or pay.'}
-          </AppText>
+          <EmptyState
+            title="No active trackers"
+            body="Track an amount you expect to receive or pay."
+            actionLabel="Create a tracker"
+            onAction={newTracker}
+          />
         )
       }
+      ItemSeparatorComponent={TrackerSeparator}
       renderItem={({ item }) => {
         const balance = trackerBalance(item, today);
+        const moneyIn = item.direction === 'IN';
         return (
           <Tappable
             accessibilityRole="button"
             onPress={() => router.push({ pathname: '/trackers/[id]', params: { id: item.id } })}
-            style={[styles.row, { borderBottomColor: colors.outline }]}
+            style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.outline }]}
           >
+            <IconBadge
+              icon={moneyIn ? ArrowUpRight : ArrowDownLeft}
+              tone={moneyIn ? 'lent' : 'borrowed'}
+              size={32}
+            />
             <View style={styles.name}>
               <AppText variant="rowTitle">{item.name}</AppText>
+              {item.personName ? (
+                <AppText variant="secondary" color="textSecondary">
+                  {item.personName}
+                </AppText>
+              ) : null}
               <AppText
                 variant="secondary"
                 color={
                   balance.status === 'Overdue' && !item.archivedAt ? 'dangerText' : 'textSecondary'
                 }
               >
-                {item.direction === 'IN' ? 'Money in' : 'Money out'} ·{' '}
+                {moneyIn ? 'Money in' : 'Money out'} ·{' '}
                 {item.archivedAt ? 'Archived' : balance.status}
               </AppText>
             </View>
             <View style={styles.money}>
-              <AppText variant="rowTitle">
+              <AppText variant="rowTitle" weight="700" tabular align="right">
                 {formatPaise(balance.surplus || balance.remaining)}
               </AppText>
-              <AppText variant="secondary" color="textSecondary">
+              <AppText variant="secondary" color="textSecondary" align="right">
                 {balance.surplus ? 'Overpaid' : 'Remaining'}
               </AppText>
             </View>
@@ -113,16 +165,26 @@ export function TrackerList() {
   );
 }
 
+function TrackerSeparator() {
+  return <View style={styles.separator} />;
+}
+
 const styles = StyleSheet.create({
   content: { paddingHorizontal: space.s5, paddingBottom: space.s6 },
   controls: { gap: space.s3, paddingBottom: space.s4 },
+  searchRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.s2 },
+  search: { flexGrow: 1, flexBasis: 140 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.s2,
-    paddingVertical: space.s3,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: space.s3,
+    padding: space.s3,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    minHeight: 72,
   },
-  name: { flex: 1 },
-  money: { alignItems: 'flex-end', flexShrink: 1 },
+  name: { flex: 1, gap: 2 },
+  money: { alignItems: 'flex-end', maxWidth: '38%', flexShrink: 1 },
+  separator: { height: space.s2 },
 });
