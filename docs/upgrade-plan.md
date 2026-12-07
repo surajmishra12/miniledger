@@ -34,3 +34,16 @@ Verify offline saves across app restarts, reconnect after a lost server response
 - Shared, mobile, and PostgreSQL API suites passed 218 tests. Lint, type checks, the API production build, and the Android release build passed.
 - On the Android API 35 emulator, initial sync loaded 120 synthetic loans. An offline tracker and a ₹400 payment with a note survived force-stopping the app. After reconnecting, PostgreSQL recorded exactly one tracker and one payment, and the app showed ₹600 remaining on a ₹1,000 tracker.
 - With the saved ledger offline, three cold launches reported Android activity start times of 1.20, 1.39, and 1.58 seconds. A six-swipe loan-list pass on the software renderer reported 58 janky frames out of 143. The first pass after reboot with host graphics reported 85 out of 129. Three warmed-up host-graphics passes had 15–27% janky frames and 48–57 ms at the 95th percentile. These measurements are an emulator baseline. Physical-device performance, pre-upgrade timings, and precise save-to-render latency remain unmeasured.
+
+## Android loan-list follow-up
+
+The Android trace showed row view commands around touch cancellation at the start of a drag. The larger measured cost was the UI thread waiting on RenderThread. The median command flush was 39 ms, while the median scroll callback was 1.3 ms in the diagnostic trace.
+
+The comparison used the same API 35 emulator with host graphics, 120 cached loans, and release Hermes bundles in the same native APK. Each pass alternated six 350 ms swipes between `(740, 1800)` and `(740, 800)`. Each install had a warm-up pass. The baseline ran before and after the candidate, and Android frame counters were reset before each measured pass. [Android rendering diagnostics](https://developer.android.com/topic/performance/vitals/render)
+
+| Build | Janky frames over four passes | Per-pass 95th-percentile frame time |
+| --- | ---: | ---: |
+| Baseline | 139 / 710 (19.6%) | 53–69 ms |
+| Delayed row press feedback | 184 / 658 (28.0%) | 57–69 ms |
+
+Texture caching and simpler row drawing also increased missed frame deadlines in their comparisons. All experimental UI changes were reverted. The scrolling jank remains reproducible on the emulator. Physical-device performance remains unmeasured.
