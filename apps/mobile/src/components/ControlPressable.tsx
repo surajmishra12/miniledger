@@ -2,6 +2,7 @@ import { useState, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, type StyleProp, type ViewStyle } from 'react-native';
 import { GestureDetector, useHoverGesture } from 'react-native-gesture-handler';
 
+import { androidFocusForeground } from '@/lib/press';
 import { useTheme } from '@/theme/theme-provider';
 
 type ControlState = { pressed: boolean; hovered: boolean; focused: boolean; highlighted: boolean };
@@ -12,9 +13,6 @@ type Props = Omit<ComponentProps<typeof Pressable>, 'style' | 'children' | 'andr
   feedbackColor?: string;
   focusColor?: string | false;
 };
-
-// Keep Android's native focus drawable transparent. The control draws its own state on its shape.
-const nativeFeedback = { color: 'transparent' } as const;
 
 export function ControlPressable({
   children,
@@ -51,7 +49,7 @@ export function ControlPressable({
       <Pressable
         {...props}
         disabled={disabled}
-        android_ripple={disabled ? undefined : nativeFeedback}
+        android_ripple={disabled ? undefined : androidFocusForeground}
         onFocus={(event) => {
           setFocused(true);
           onFocus?.(event);

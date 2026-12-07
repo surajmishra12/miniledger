@@ -108,7 +108,7 @@ function HomeContent() {
             />
           ) : (
             <View accessibilityRole="progressbar" accessibilityLabel="Loading loan balances">
-              <SkeletonBlock height={214} rounded={radius.xl} />
+              <SkeletonBlock height={128} rounded={radius.xl} />
             </View>
           )}
         </View>

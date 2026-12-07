@@ -1,6 +1,10 @@
 import { useRef, useState } from 'react';
 import { Animated, Easing } from 'react-native';
 
+// A transparent stateful foreground replaces Android's default focus highlight.
+// The native touchable skips color 0, so retain one RGB bit with alpha set to zero.
+export const androidFocusForeground = { color: '#01000000', foreground: true } as const;
+
 /**
  * Press feedback over ~120 ms. Reduce motion keeps the control at its default scale.
  */

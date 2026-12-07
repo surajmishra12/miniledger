@@ -209,7 +209,7 @@ export function BottomTabBar({
                         styles.iconBox,
                         { width: pillWidth || PILL_WIDTH },
                         (pressed || hovered) && {
-                          backgroundColor: focused ? ripple : colors.brandSubtle,
+                          backgroundColor: pressed && !focused ? colors.brandSubtle : ripple,
                         },
                         hasFocus && {
                           outlineWidth: 2,

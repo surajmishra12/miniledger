@@ -2,6 +2,7 @@ import { useState, type ComponentProps } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { Touchable } from 'react-native-gesture-handler';
 
+import { androidFocusForeground } from '@/lib/press';
 import { useTheme } from '@/theme/theme-provider';
 import { radius } from '@/theme/tokens';
 
@@ -23,6 +24,7 @@ export function Tappable({ style, disabled, ...props }: Props) {
       accessible
       disabled={disabled}
       accessibilityState={{ disabled }}
+      androidRipple={androidFocusForeground}
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}
       onHoverIn={() => setHovered(true)}
@@ -32,7 +34,7 @@ export function Tappable({ style, disabled, ...props }: Props) {
       style={[
         highlighted && { borderRadius: radius.sm },
         style,
-        highlighted && { backgroundColor: colors.brandSubtle },
+        !disabled && (pressed || hovered) && { backgroundColor: colors.brandSubtle },
         focused &&
           !disabled && {
             outlineWidth: 2,
