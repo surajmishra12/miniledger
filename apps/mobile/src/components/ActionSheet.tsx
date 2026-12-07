@@ -1,5 +1,5 @@
 import { X, type LucideIcon } from 'lucide-react-native';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ControlPressable } from './ControlPressable';
@@ -8,13 +8,14 @@ import { useTheme } from '@/theme/theme-provider';
 import { MIN_TOUCH_TARGET, radius, space, type ColorTokens } from '@/theme/tokens';
 
 import { AppText } from './AppText';
-import { BottomSheet } from './BottomSheet';
+import { BottomSheet, type SheetStep } from './BottomSheet';
 import { Divider } from './Surface';
 
 export type SheetAction = {
   label: string;
   icon?: LucideIcon;
   destructive?: boolean;
+  opensStep?: boolean;
   onPress: () => void;
 };
 
@@ -23,6 +24,8 @@ type Props = {
   title: string;
   actions: SheetAction[];
   onClose: () => void;
+  step?: SheetStep;
+  dismissDisabled?: boolean;
 };
 
 function Row({
@@ -52,16 +55,24 @@ function Row({
 }
 
 /** Overflow menu as a bottom sheet: one labelled row per action, then Cancel (design.md S11). */
-export function ActionSheet({ visible, title, actions, onClose }: Props) {
+export function ActionSheet({ visible, title, actions, onClose, step, dismissDisabled }: Props) {
   const pendingAction = useRef<(() => void) | null>(null);
+  const [closing, setClosing] = useState(false);
+  const close = () => setClosing(true);
   return (
     <BottomSheet
-      visible={visible}
+      visible={visible && !closing}
       title={title}
-      onClose={onClose}
+      step={step}
+      dismissDisabled={dismissDisabled}
+      onClose={close}
       onClosed={() => {
         const next = pendingAction.current;
         pendingAction.current = null;
+        if (closing) {
+          onClose();
+          setClosing(false);
+        }
         next?.();
       }}
     >
@@ -73,15 +84,18 @@ export function ActionSheet({ visible, title, actions, onClose }: Props) {
             icon={action.icon}
             color={action.destructive ? 'dangerText' : 'textPrimary'}
             onPress={() => {
-              if (!pendingAction.current) {
-                pendingAction.current = action.onPress;
-                onClose();
+              if (!closing && !pendingAction.current) {
+                if (action.opensStep) action.onPress();
+                else {
+                  pendingAction.current = action.onPress;
+                  close();
+                }
               }
             }}
           />
         ))}
         <Divider inset={0} />
-        <Row label="Cancel" icon={X} color="textSecondary" onPress={onClose} />
+        <Row label="Cancel" icon={X} color="textSecondary" onPress={close} />
       </View>
     </BottomSheet>
   );

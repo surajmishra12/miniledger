@@ -76,7 +76,7 @@ function ActivityForm({
       return true;
     },
   });
-  const { allowLeave, discardDialog } = useSheetDraft(
+  const { allowLeave, discardStep } = useSheetDraft(
     amount !== initial.amount || date !== initial.date || note !== initial.note,
     save.isPending,
   );
@@ -102,6 +102,7 @@ function ActivityForm({
     <FormSheet
       title={title}
       dismissDisabled={save.isPending}
+      step={discardStep}
       footer={
         available ? (
           <Button
@@ -165,7 +166,6 @@ function ActivityForm({
           error={errors.note}
         />
       ) : null}
-      {discardDialog}
     </FormSheet>
   );
 }

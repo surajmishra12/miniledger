@@ -17,6 +17,7 @@ export type ColorTokens = {
   onHero: string;
   onHeroMuted: string;
   onHeroPositive: string;
+  onHeroOutgoing: string;
   brandPrimary: string;
   brandPressed: string;
   onBrand: string;
@@ -53,6 +54,7 @@ export const lightColors: ColorTokens = {
   onHero: '#FFFFFF',
   onHeroMuted: '#CDCDD1',
   onHeroPositive: '#A3DDB7',
+  onHeroOutgoing: '#F1A7B0',
   brandPrimary: '#202023',
   brandPressed: '#363639',
   onBrand: '#FFFFFF',
@@ -60,8 +62,8 @@ export const lightColors: ColorTokens = {
   focusRing: '#202023',
   lentText: '#24633E',
   lentSurface: '#E5F4EA',
-  borrowedText: '#505054',
-  borrowedSurface: '#EBEBEE',
+  borrowedText: '#8B3F50',
+  borrowedSurface: '#F8EBEE',
   successText: '#2F6B45',
   successSurface: '#E8F3EB',
   warningText: '#8A5710',
@@ -87,6 +89,7 @@ export const darkColors: ColorTokens = {
   onHero: '#F7F7F8',
   onHeroMuted: '#CBCBCD',
   onHeroPositive: '#A3DDB7',
+  onHeroOutgoing: '#F1A7B0',
   brandPrimary: '#F4F4F5',
   brandPressed: '#D9D9DC',
   onBrand: '#18181A',
@@ -94,8 +97,8 @@ export const darkColors: ColorTokens = {
   focusRing: '#F4F4F5',
   lentText: '#7FCB98',
   lentSurface: '#13211A',
-  borrowedText: '#C7C7CB',
-  borrowedSurface: '#252527',
+  borrowedText: '#EBA4B0',
+  borrowedSurface: '#2B1D23',
   successText: '#7FCB98',
   successSurface: '#13211A',
   warningText: '#F2C46B',

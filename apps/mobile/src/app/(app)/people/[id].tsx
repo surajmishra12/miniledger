@@ -23,7 +23,7 @@ import { AnimatedAmount } from '@/components/AnimatedAmount';
 import { AppText } from '@/components/AppText';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
-import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { confirmInSheet } from '@/components/BottomSheet';
 import { EmptyState } from '@/components/EmptyState';
 import { Header } from '@/components/Header';
 import { IconButton } from '@/components/IconButton';
@@ -238,13 +238,14 @@ export default function PersonDetailScreen() {
     { label: 'Rename', icon: Pencil, onPress: () => setDialog('rename') },
     data.archived
       ? { label: 'Unarchive', icon: ArchiveRestore, onPress: () => void setArchived(false) }
-      : { label: 'Archive', icon: Archive, onPress: () => setDialog('archive') },
+      : { label: 'Archive', icon: Archive, opensStep: true, onPress: () => setDialog('archive') },
     ...(data.loanCount === 0
       ? [
           {
             label: 'Delete person',
             icon: Trash2,
             destructive: true,
+            opensStep: true,
             onPress: () => setDialog('delete'),
           },
         ]
@@ -380,10 +381,27 @@ export default function PersonDetailScreen() {
       )}
 
       <ActionSheet
-        visible={dialog === 'menu'}
+        visible={dialog === 'menu' || dialog === 'archive' || dialog === 'delete'}
         title={data.name}
         actions={actions}
-        onClose={() => setDialog((d) => (d === 'menu' ? null : d))}
+        dismissDisabled={archive.isPending || remove.isPending}
+        onClose={() => setDialog(null)}
+        step={
+          dialog === 'archive' || dialog === 'delete'
+            ? confirmInSheet({
+                title: dialog === 'archive' ? `Archive ${data.name}?` : `Delete ${data.name}?`,
+                message:
+                  dialog === 'archive'
+                    ? "They'll be hidden from your people list and the loan form. Their loans stay in your history."
+                    : "This can't be undone.",
+                label: dialog === 'archive' ? 'Archive' : 'Delete',
+                destructive: dialog === 'delete',
+                loading: archive.isPending || remove.isPending,
+                onBack: () => setDialog('menu'),
+                onConfirm: () => (dialog === 'archive' ? void setArchived(true) : void doDelete()),
+              })
+            : undefined
+        }
       />
       {dialog === 'rename' ? (
         <PersonNameDialog
@@ -397,25 +415,6 @@ export default function PersonDetailScreen() {
           }}
         />
       ) : null}
-      <ConfirmDialog
-        visible={dialog === 'archive'}
-        title={`Archive ${data.name}?`}
-        body="They'll be hidden from your people list and the loan form. Their loans stay in your history."
-        confirmLabel="Archive"
-        loading={archive.isPending}
-        onCancel={() => setDialog(null)}
-        onConfirm={() => void setArchived(true)}
-      />
-      <ConfirmDialog
-        visible={dialog === 'delete'}
-        title={`Delete ${data.name}?`}
-        body="This can't be undone."
-        confirmLabel="Delete"
-        destructive
-        loading={remove.isPending}
-        onCancel={() => setDialog(null)}
-        onConfirm={() => void doDelete()}
-      />
     </SafeAreaView>
   );
 }

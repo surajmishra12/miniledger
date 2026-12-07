@@ -1,18 +1,15 @@
 /**
- * S11 Receipt picker: one-time disclosure → Take photo / Choose photo → preview with
- * Replace / Remove and the "Saved on this device only" label (design.md S11).
+ * Receipt sources and privacy information stay beside the receipt field.
  */
 import type { File } from 'expo-file-system';
 import { Image } from 'expo-image';
-import { Camera, ImageIcon, Receipt, Trash2 } from 'lucide-react-native';
+import { Camera, ImageIcon, Receipt } from 'lucide-react-native';
 import { useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Keyboard, Linking, StyleSheet, View } from 'react-native';
 
-import { ActionSheet, type SheetAction } from '@/components/ActionSheet';
 import { AppText } from '@/components/AppText';
 import { ControlPressable } from '@/components/ControlPressable';
 import { Button } from '@/components/Button';
-import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { InlineNotice } from '@/components/InlineNotice';
 import { useTheme } from '@/theme/theme-provider';
 import { radius, space } from '@/theme/tokens';
@@ -37,50 +34,46 @@ type Props = {
 
 export function ReceiptAttach({ uri, version, onPicked, onRemove, onOpen }: Props) {
   const { colors } = useTheme();
-  const [menu, setMenu] = useState(false);
-  const [disclosure, setDisclosure] = useState(false);
+  const [sources, setSources] = useState<{ showNotice: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<null | { message: string; settings?: boolean }>(null);
 
   const start = async () => {
     setProblem(null);
-    if (await receiptNoticeSeen()) setMenu(true);
-    else setDisclosure(true);
+    Keyboard.dismiss();
+    setSources({ showNotice: !(await receiptNoticeSeen()) });
   };
 
   const pick = async (source: CaptureSource) => {
     setBusy(true);
-    const result = await captureReceipt(source);
-    setBusy(false);
-    switch (result.kind) {
-      case 'ok':
-        try {
-          await onPicked(result.file);
-        } catch {
+    setSources(null);
+    if (sources?.showNotice) void markReceiptNoticeSeen();
+    try {
+      const result = await captureReceipt(source);
+      switch (result.kind) {
+        case 'ok':
+          try {
+            await onPicked(result.file);
+          } catch {
+            setProblem({ message: RECEIPT_COPY.failed });
+          }
+          break;
+        case 'denied':
+          setProblem({ message: RECEIPT_COPY.denied, settings: !result.canAskAgain });
+          break;
+        case 'tooLarge':
+          setProblem({ message: RECEIPT_COPY.tooLarge });
+          break;
+        case 'failed':
           setProblem({ message: RECEIPT_COPY.failed });
-        }
-        break;
-      case 'denied':
-        setProblem({ message: RECEIPT_COPY.denied, settings: !result.canAskAgain });
-        break;
-      case 'tooLarge':
-        setProblem({ message: RECEIPT_COPY.tooLarge });
-        break;
-      case 'failed':
-        setProblem({ message: RECEIPT_COPY.failed });
-        break;
-      case 'cancelled':
-        break;
+          break;
+        case 'cancelled':
+          break;
+      }
+    } finally {
+      setBusy(false);
     }
   };
-
-  const actions: SheetAction[] = [
-    { label: 'Take photo', icon: Camera, onPress: () => void pick('camera') },
-    { label: 'Choose photo', icon: ImageIcon, onPress: () => void pick('library') },
-    ...(uri
-      ? [{ label: 'Remove receipt', icon: Trash2, destructive: true, onPress: onRemove }]
-      : []),
-  ];
 
   return (
     <View style={styles.wrap}>
@@ -115,13 +108,14 @@ export function ReceiptAttach({ uri, version, onPicked, onRemove, onOpen }: Prop
                 compact
                 label="Replace"
                 loading={busy}
+                disabled={!!sources}
                 onPress={() => void start()}
               />
-              <Button variant="ghost" compact label="Remove" onPress={onRemove} />
+              <Button variant="ghost" compact label="Remove" disabled={busy} onPress={onRemove} />
             </View>
           </View>
         </View>
-      ) : (
+      ) : !sources ? (
         <Button
           variant="secondary"
           icon={Receipt}
@@ -130,7 +124,38 @@ export function ReceiptAttach({ uri, version, onPicked, onRemove, onOpen }: Prop
           loadingLabel="Preparing photo…"
           onPress={() => void start()}
         />
-      )}
+      ) : null}
+      {sources ? (
+        <View
+          style={[
+            styles.sourcePanel,
+            { backgroundColor: colors.surface, borderColor: colors.outline },
+          ]}
+        >
+          {sources.showNotice ? (
+            <AppText variant="secondary" color="textSecondary">
+              {RECEIPT_COPY.notice}
+            </AppText>
+          ) : null}
+          <View style={styles.previewActions}>
+            <Button
+              compact
+              variant="tonal"
+              icon={Camera}
+              label="Take photo"
+              onPress={() => void pick('camera')}
+            />
+            <Button
+              compact
+              variant="tonal"
+              icon={ImageIcon}
+              label="Choose photo"
+              onPress={() => void pick('library')}
+            />
+            <Button compact variant="ghost" label="Cancel" onPress={() => setSources(null)} />
+          </View>
+        </View>
+      ) : null}
       {problem ? (
         <InlineNotice
           tone="danger"
@@ -139,26 +164,6 @@ export function ReceiptAttach({ uri, version, onPicked, onRemove, onOpen }: Prop
           onAction={problem.settings ? () => void Linking.openSettings() : undefined}
         />
       ) : null}
-
-      <ConfirmDialog
-        visible={disclosure}
-        title="Saved on this device only"
-        body={RECEIPT_COPY.notice}
-        confirmLabel="Continue"
-        cancelLabel={null}
-        onCancel={() => setDisclosure(false)}
-        onConfirm={() => {
-          setDisclosure(false);
-          void markReceiptNoticeSeen();
-          setMenu(true);
-        }}
-      />
-      <ActionSheet
-        visible={menu}
-        title="Receipt photo"
-        actions={actions}
-        onClose={() => setMenu(false)}
-      />
     </View>
   );
 }
@@ -175,5 +180,11 @@ const styles = StyleSheet.create({
   },
   thumb: { width: 72, height: 72, borderRadius: radius.md },
   previewText: { flex: 1, gap: space.s2 },
+  sourcePanel: {
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: space.s3,
+    gap: space.s2,
+  },
   previewActions: { flexDirection: 'row', gap: space.s2, flexWrap: 'wrap' },
 });

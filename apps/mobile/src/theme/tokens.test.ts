@@ -49,6 +49,7 @@ describe('theme tokens', () => {
       [c.onHero, c.heroSurface, 4.5],
       [c.onHeroMuted, c.heroSurface, 4.5],
       [c.onHeroPositive, c.heroSurface, 4.5],
+      [c.onHeroOutgoing, c.heroSurface, 4.5],
       [c.lentText, c.lentSurface, 4.5],
       [c.borrowedText, c.borrowedSurface, 4.5],
       [c.successText, c.successSurface, 4.5],

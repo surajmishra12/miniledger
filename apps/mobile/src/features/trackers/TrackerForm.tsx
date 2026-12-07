@@ -59,7 +59,7 @@ export function TrackerForm({ tracker }: { tracker?: Tracker }) {
     person !== (initial?.personName ?? '') ||
     due !== (initial?.dueDate ?? null) ||
     direction !== (initial?.direction ?? 'IN');
-  const { allowLeave, discardDialog } = useSheetDraft(dirty, save.isPending);
+  const { allowLeave, discardStep } = useSheetDraft(dirty, save.isPending);
   const submit = async () => {
     setErrors({});
     try {
@@ -76,6 +76,7 @@ export function TrackerForm({ tracker }: { tracker?: Tracker }) {
     <FormSheet
       title={tracker ? 'Edit tracker' : 'New tracker'}
       dismissDisabled={save.isPending}
+      step={discardStep}
       footer={
         <Button
           label={tracker ? 'Save changes' : 'Create tracker'}
@@ -122,7 +123,6 @@ export function TrackerForm({ tracker }: { tracker?: Tracker }) {
       {due ? (
         <Button label="Clear due date" variant="secondary" compact onPress={() => setDue(null)} />
       ) : null}
-      {discardDialog}
     </FormSheet>
   );
 }

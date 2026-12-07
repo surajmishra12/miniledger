@@ -15,12 +15,12 @@ import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Keyboard, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { ControlPressable } from '@/components/ControlPressable';
 import { Button } from '@/components/Button';
-import { ConfirmDialog } from '@/components/ConfirmDialog';
+import type { SheetStep } from '@/components/BottomSheet';
 import { DateField } from '@/components/DateField';
 import { InlineNotice } from '@/components/InlineNotice';
 import { QuickChips } from '@/components/QuickChips';
@@ -39,7 +39,7 @@ import { radius, space } from '@/theme/tokens';
 
 import { createLoan, updateLoan, useLoanList } from './api';
 import { readLedger } from './local-store';
-import { PersonPicker, type PersonChoice } from './PersonPicker';
+import { PersonField, PersonPicker, type PersonChoice } from './PersonPicker';
 
 type Direction = 'LENT' | 'BORROWED';
 
@@ -180,6 +180,7 @@ export function LoanForm(props: Props) {
   );
   const [errors, setErrors] = useState<Errors>({});
   const [notice, setNotice] = useState<string | null>(null);
+  const [pickingPerson, setPickingPerson] = useState(false);
   const [dialog, setDialog] = useState<null | { kind: 'changed' } | { kind: 'conflict' }>(null);
   // One client ID per form: every retry of this create reuses it (architecture.md §5.1).
   const [loanId] = useState(() => editing?.id ?? newId());
@@ -235,7 +236,16 @@ export function LoanForm(props: Props) {
     },
   });
 
-  const { allowLeave, discardDialog } = useSheetDraft(dirty, mutation.isPending);
+  const backToLoan = () => {
+    Keyboard.dismiss();
+    setPickingPerson(false);
+    setDialog(null);
+  };
+  const { allowLeave, discardStep } = useSheetDraft(
+    dirty,
+    mutation.isPending,
+    pickingPerson || dialog ? backToLoan : undefined,
+  );
 
   const finish = async (loan: LoanDto) => {
     allowLeave();
@@ -306,8 +316,12 @@ export function LoanForm(props: Props) {
           latest.principalPaise === paise.paise &&
           (person?.kind !== 'existing' || latest.person.id === person.id);
         if (same && latest) await finish(latest);
-        else setDialog({ kind: 'changed' });
+        else {
+          Keyboard.dismiss();
+          setDialog({ kind: 'changed' });
+        }
       } else if (error instanceof ApiError && error.code === 'ID_CONFLICT') {
+        Keyboard.dismiss();
         setDialog({ kind: 'conflict' });
       } else {
         setNotice(errorCopy(error));
@@ -320,13 +334,48 @@ export function LoanForm(props: Props) {
   const choosePerson = (choice: PersonChoice) => {
     setPerson(choice);
     setErrors((e) => ({ ...e, person: undefined }));
-    // Next step of the 10-second flow: amount, with the keyboard up (design.md S06).
-    if (!amount) setTimeout(() => amountRef.current?.focus(), 350);
+    setPickingPerson(false);
   };
+
+  let step: SheetStep | undefined = discardStep;
+  if (pickingPerson) {
+    step = {
+      title: 'Choose a person',
+      body: <PersonPicker allowNew={!editing} onPick={choosePerson} />,
+      scroll: false,
+      onBack: backToLoan,
+    };
+  } else if (dialog) {
+    const changed = dialog.kind === 'changed';
+    step = {
+      title: changed ? 'This loan changed' : 'This loan was already saved',
+      body: (
+        <AppText color="textSecondary">
+          {changed
+            ? 'Review the latest version before editing again.'
+            : 'You can open the saved loan to review it.'}
+        </AppText>
+      ),
+      onBack: backToLoan,
+      footer: (
+        <Button
+          label={changed ? 'Review latest' : 'View loan'}
+          onPress={() => {
+            allowLeave();
+            const id = changed && editing ? editing.id : loanId;
+            void invalidateLedger(id).then(() =>
+              router.replace(changed ? `/loans/${id}/edit` : `/loans/${id}`),
+            );
+          }}
+        />
+      ),
+    };
+  }
 
   return (
     <FormSheet
       title={editing ? 'Edit loan' : 'Add a loan'}
+      step={step}
       dismissDisabled={mutation.isPending}
       footer={
         <Button
@@ -346,11 +395,13 @@ export function LoanForm(props: Props) {
         ) : null}
       </View>
 
-      <PersonPicker
+      <PersonField
         label={direction === 'LENT' ? 'Lent to' : 'Borrowed from'}
         value={person}
-        onChange={choosePerson}
-        allowNew={!editing}
+        onOpen={() => {
+          Keyboard.dismiss();
+          setPickingPerson(true);
+        }}
         error={errors.person}
       />
 
@@ -454,34 +505,6 @@ export function LoanForm(props: Props) {
           onAction={() => void submit()}
         />
       ) : null}
-
-      {discardDialog}
-      <ConfirmDialog
-        visible={dialog?.kind === 'changed'}
-        title="This loan was changed on another device."
-        body="Review the latest version before editing again."
-        confirmLabel="Review latest"
-        onCancel={() => setDialog(null)}
-        onConfirm={() => {
-          if (!editing) return;
-          allowLeave();
-          setDialog(null);
-          // Reopen the form with the server's current data (design.md §9.4).
-          void invalidateLedger(editing.id).then(() => router.replace(`/loans/${editing.id}/edit`));
-        }}
-      />
-      <ConfirmDialog
-        visible={dialog?.kind === 'conflict'}
-        title="This was already saved."
-        confirmLabel="View"
-        onCancel={() => setDialog(null)}
-        onConfirm={() => {
-          allowLeave();
-          setDialog(null);
-          void invalidateLedger(loanId);
-          router.replace(`/loans/${loanId}`);
-        }}
-      />
     </FormSheet>
   );
 }

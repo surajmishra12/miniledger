@@ -14,11 +14,10 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Keyboard, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
-import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DateField } from '@/components/DateField';
 import { InlineNotice } from '@/components/InlineNotice';
 import { MoneyField } from '@/components/MoneyField';
@@ -79,7 +78,11 @@ export function RepaymentForm({ loan, repayment }: Props) {
     },
   });
 
-  const { allowLeave, discardDialog } = useSheetDraft(dirty, mutation.isPending);
+  const { allowLeave, discardStep } = useSheetDraft(
+    dirty,
+    mutation.isPending,
+    conflict ? () => setConflict(false) : undefined,
+  );
 
   const validate = (): Errors => {
     const next: Errors = {};
@@ -125,6 +128,7 @@ export function RepaymentForm({ loan, repayment }: Props) {
         void invalidateLedger(loan.id, loan.person.id);
       } else if (error instanceof ApiError && error.code === 'ID_CONFLICT') {
         // An earlier attempt of this form already saved the repayment (design.md §9.4).
+        Keyboard.dismiss();
         setConflict(true);
       } else setNotice(errorCopy(error));
     }
@@ -134,6 +138,18 @@ export function RepaymentForm({ loan, repayment }: Props) {
     <FormSheet
       title={editing ? 'Edit repayment' : lent ? 'Record money received' : 'Record money paid back'}
       dismissDisabled={mutation.isPending}
+      step={
+        conflict
+          ? {
+              title: 'This repayment was already saved',
+              body: (
+                <AppText color="textSecondary">Your loan balance includes this repayment.</AppText>
+              ),
+              onBack: () => setConflict(false),
+              footer: <Button label="View loan" onPress={() => void close()} />,
+            }
+          : discardStep
+      }
       footer={
         <Button
           label="Save repayment"
@@ -220,16 +236,6 @@ export function RepaymentForm({ loan, repayment }: Props) {
           onAction={() => void submit()}
         />
       ) : null}
-
-      <ConfirmDialog
-        visible={conflict}
-        title="This was already saved."
-        confirmLabel="View"
-        cancelLabel={null}
-        onCancel={() => void close('Repayment saved')}
-        onConfirm={() => void close('Repayment saved')}
-      />
-      {discardDialog}
     </FormSheet>
   );
 }

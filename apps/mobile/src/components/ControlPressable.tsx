@@ -1,5 +1,5 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
-import { Pressable, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, type Insets, type StyleProp, type ViewStyle } from 'react-native';
 import { GestureDetector, useHoverGesture } from 'react-native-gesture-handler';
 
 import { androidFocusForeground } from '@/lib/press';
@@ -12,6 +12,7 @@ type Props = Omit<ComponentProps<typeof Pressable>, 'style' | 'children' | 'andr
   children?: ReactNode | ((state: ControlState) => ReactNode);
   feedbackColor?: string;
   focusColor?: string | false;
+  hoverHitSlop?: Insets;
 };
 
 export function ControlPressable({
@@ -22,6 +23,7 @@ export function ControlPressable({
   onFocus,
   onBlur,
   disabled,
+  hoverHitSlop,
   ...props
 }: Props) {
   const { colors } = useTheme();
@@ -33,6 +35,7 @@ export function ControlPressable({
     cancelsJSResponder: false,
     cancelsTouchesInView: false,
     manualActivation: true,
+    hitSlop: hoverHitSlop,
     onBegin: () => setHovered(true),
     onFinalize: () => setHovered(false),
   });

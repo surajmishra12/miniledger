@@ -13,16 +13,18 @@ function Balance({
   paise,
   breakdown,
   onPress,
-  positive,
+  direction,
 }: {
   label: string;
   paise: number;
   breakdown?: string;
   onPress: () => void;
-  positive?: boolean;
+  direction: 'incoming' | 'outgoing';
 }) {
   const { colors } = useTheme();
   const amount = formatPaise(paise);
+  const amountColor =
+    paise === 0 ? 'onHero' : direction === 'incoming' ? 'onHeroPositive' : 'onHeroOutgoing';
   return (
     <ControlPressable
       accessibilityRole="button"
@@ -36,13 +38,7 @@ function Balance({
       <AppText variant="secondary" color="onHeroMuted" weight="600">
         {label}
       </AppText>
-      <AppText
-        variant="title"
-        color={positive && paise > 0 ? 'onHeroPositive' : 'onHero'}
-        tabular
-        numberOfLines={1}
-        adjustsFontSizeToFit
-      >
+      <AppText variant="title" color={amountColor} tabular numberOfLines={1} adjustsFontSizeToFit>
         {amount}
       </AppText>
       {breakdown ? (
@@ -69,7 +65,7 @@ export function SummaryHero({
       <View style={styles.balances}>
         <Balance
           label="To receive"
-          positive
+          direction="incoming"
           paise={summary.outstandingLent}
           breakdown={
             summary.peopleOwingYou
@@ -81,6 +77,7 @@ export function SummaryHero({
         <View style={[styles.divider, { backgroundColor: `${colors.onHero}35` }]} />
         <Balance
           label="To repay"
+          direction="outgoing"
           paise={summary.outstandingBorrowed}
           breakdown={
             summary.peopleYouOwe

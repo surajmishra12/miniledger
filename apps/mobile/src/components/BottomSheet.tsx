@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
-import { X } from 'lucide-react-native';
+import { ArrowLeft, X } from 'lucide-react-native';
 import {
   Animated,
   Easing,
@@ -9,7 +9,6 @@ import {
   ScrollView,
   StyleSheet,
   View,
-  useWindowDimensions,
 } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,6 +18,7 @@ import { useTheme } from '@/theme/theme-provider';
 import { radius, space } from '@/theme/tokens';
 
 import { AppText } from './AppText';
+import { Button } from './Button';
 import { IconButton } from './IconButton';
 
 type SurfaceProps = {
@@ -28,7 +28,60 @@ type SurfaceProps = {
   footer?: ReactNode;
   scroll?: boolean;
   dismissDisabled?: boolean;
+  step?: SheetStep;
 };
+
+export type SheetStep = {
+  title: string;
+  body: ReactNode;
+  footer?: ReactNode;
+  scroll?: boolean;
+  onBack: () => void;
+};
+
+export function confirmInSheet({
+  title,
+  message,
+  label,
+  cancelLabel = 'Cancel',
+  loading,
+  destructive,
+  onBack,
+  onConfirm,
+}: {
+  title: string;
+  message: string;
+  label: string;
+  cancelLabel?: string;
+  loading?: boolean;
+  destructive?: boolean;
+  onBack: () => void;
+  onConfirm: () => void;
+}): SheetStep {
+  return {
+    title,
+    body: <AppText color="textSecondary">{message}</AppText>,
+    onBack,
+    footer: (
+      <View style={styles.actions}>
+        <Button
+          variant="tonal"
+          label={cancelLabel}
+          disabled={loading}
+          style={styles.action}
+          onPress={onBack}
+        />
+        <Button
+          variant={destructive ? 'destructive' : 'primary'}
+          label={label}
+          loading={loading}
+          style={styles.action}
+          onPress={onConfirm}
+        />
+      </View>
+    ),
+  };
+}
 
 type Props = SurfaceProps & { visible: boolean; onClosed?: () => void };
 
@@ -69,7 +122,7 @@ export function BottomSheet({ visible, onClosed, ...surface }: Props) {
       transparent
       animationType="none"
       onRequestClose={() => {
-        if (!surface.dismissDisabled) surface.onClose();
+        if (!surface.dismissDisabled) (surface.step?.onBack ?? surface.onClose)();
       }}
       statusBarTranslucent
       navigationBarTranslucent
@@ -89,12 +142,16 @@ export function SheetSurface({
   footer,
   scroll = true,
   dismissDisabled,
+  step,
   progress,
 }: SurfaceProps & { progress?: Animated.Value }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
-  const translateY = progress?.interpolate({ inputRange: [0, 1], outputRange: [height, 0] });
+  const translateY = progress?.interpolate({ inputRange: [0, 1], outputRange: [space.s10, 0] });
+  const panelOpacity = progress?.interpolate({ inputRange: [0, 0.65, 1], outputRange: [0, 1, 1] });
+  const heading = step?.title ?? title;
+  const shownFooter = step ? step.footer : footer;
+  const dismiss = step?.onBack ?? onClose;
 
   return (
     <KeyboardAvoidingView
@@ -107,7 +164,7 @@ export function SheetSurface({
           focusable={false}
           importantForAccessibility="no"
           style={[styles.fill, { backgroundColor: colors.scrim }]}
-          onPress={dismissDisabled ? undefined : onClose}
+          onPress={dismissDisabled ? undefined : dismiss}
         />
       </Animated.View>
       <Animated.View
@@ -117,23 +174,34 @@ export function SheetSurface({
           {
             backgroundColor: colors.surfaceRaised,
             paddingBottom: insets.bottom,
+            opacity: panelOpacity,
             transform: translateY ? [{ translateY }] : undefined,
           },
         ]}
       >
-        <View style={styles.header}>
-          {title ? (
+        <View style={[styles.header, step && styles.stepHeader]}>
+          {step ? (
+            <IconButton
+              icon={ArrowLeft}
+              label="Back"
+              disabled={dismissDisabled}
+              onPress={dismiss}
+            />
+          ) : null}
+          {heading ? (
             <AppText variant="section" accessibilityRole="header" style={styles.title}>
-              {title}
+              {heading}
             </AppText>
           ) : (
             <View style={styles.title} />
           )}
-          <IconButton icon={X} label="Close sheet" disabled={dismissDisabled} onPress={onClose} />
+          {step ? null : (
+            <IconButton icon={X} label="Close sheet" disabled={dismissDisabled} onPress={dismiss} />
+          )}
         </View>
         {scroll ? (
           <ScrollView
-            style={styles.body}
+            style={[styles.body, step && styles.hidden]}
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
@@ -141,10 +209,23 @@ export function SheetSurface({
             {children}
           </ScrollView>
         ) : (
-          <View style={styles.customBody}>{children}</View>
+          <View style={[styles.customBody, step && styles.hidden]}>{children}</View>
         )}
-        {footer ? (
-          <View style={[styles.footer, { borderTopColor: colors.outline }]}>{footer}</View>
+        {step ? (
+          step.scroll === false ? (
+            <View style={styles.customBody}>{step.body}</View>
+          ) : (
+            <ScrollView
+              style={styles.body}
+              contentContainerStyle={styles.content}
+              keyboardShouldPersistTaps="handled"
+            >
+              {step.body}
+            </ScrollView>
+          )
+        ) : null}
+        {shownFooter ? (
+          <View style={[styles.footer, { borderTopColor: colors.outline }]}>{shownFooter}</View>
         ) : null}
       </Animated.View>
     </KeyboardAvoidingView>
@@ -173,6 +254,8 @@ const styles = StyleSheet.create({
     gap: space.s2,
   },
   title: { flex: 1 },
+  stepHeader: { paddingLeft: space.s2 },
+  hidden: { display: 'none' },
   body: { flexGrow: 0, flexShrink: 1 },
   customBody: { flexShrink: 1 },
   content: {
@@ -186,4 +269,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.s5,
     paddingVertical: space.s3,
   },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s2 },
+  action: { flexBasis: 130, flexGrow: 1, paddingHorizontal: space.s2 },
 });

@@ -1,15 +1,14 @@
 /**
  * PersonPicker (design.md S06 item 3): search active people; the last row adds a new person.
  */
-import { normalizeText } from '@miniledger/shared';
-import { ChevronDown, Plus } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { nameKey, normalizeText } from '@miniledger/shared';
+import { ChevronRight, Plus } from 'lucide-react-native';
+import { useState } from 'react';
 import { FlatList, Keyboard, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { ControlPressable } from '@/components/ControlPressable';
 import { Avatar } from '@/components/Avatar';
-import { BottomSheet } from '@/components/BottomSheet';
 import { Tappable } from '@/components/Tappable';
 import { InlineNotice } from '@/components/InlineNotice';
 import { SkeletonList } from '@/components/Skeleton';
@@ -25,31 +24,15 @@ import { usePeople } from './api';
 export type PersonChoice =
   { kind: 'existing'; id: string; name: string } | { kind: 'new'; name: string };
 
-type Props = {
+type FieldProps = {
   label: string;
   value: PersonChoice | null;
-  onChange: (value: PersonChoice) => void;
-  /** Edit mode: only existing people (design.md S06). */
-  allowNew?: boolean;
+  onOpen: () => void;
   error?: string | undefined;
 };
 
-export function PersonPicker({ label, value, onChange, allowNew = true, error }: Props) {
+export function PersonField({ label, value, onOpen, error }: FieldProps) {
   const { colors } = useTheme();
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const candidate = normalizeText(query);
-  const search = useDebounced(candidate);
-  const people = usePeople(search ? { search } : {}, open);
-  const pendingChoice = useRef<PersonChoice | null>(null);
-
-  const choose = (choice: PersonChoice) => {
-    if (pendingChoice.current) return;
-    pendingChoice.current = choice;
-    Keyboard.dismiss();
-    setOpen(false);
-  };
-
   return (
     <View style={styles.wrap}>
       <AppText variant="secondary" color="textSecondary">
@@ -58,7 +41,7 @@ export function PersonPicker({ label, value, onChange, allowNew = true, error }:
       <ControlPressable
         accessibilityRole="button"
         accessibilityLabel={`${label}, ${value ? value.name : 'not chosen'}`}
-        onPress={() => setOpen(true)}
+        onPress={onOpen}
         style={({ highlighted }) => [
           styles.field,
           {
@@ -81,91 +64,99 @@ export function PersonPicker({ label, value, onChange, allowNew = true, error }:
             New
           </AppText>
         ) : null}
-        <ChevronDown size={20} color={colors.textSecondary} strokeWidth={1.75} />
+        <ChevronRight size={20} color={colors.textSecondary} strokeWidth={1.75} />
       </ControlPressable>
       {error ? (
         <AppText variant="secondary" color="dangerText" accessibilityLiveRegion="polite">
           {error}
         </AppText>
       ) : null}
+    </View>
+  );
+}
 
-      <BottomSheet
-        visible={open}
-        title={label}
-        scroll={false}
-        onClose={() => setOpen(false)}
-        onClosed={() => {
-          const choice = pendingChoice.current;
-          pendingChoice.current = null;
-          setQuery('');
-          if (choice) onChange(choice);
-        }}
-        footer={
-          allowNew && candidate ? (
-            <Tappable
-              accessibilityRole="button"
-              onPress={() => choose({ kind: 'new', name: candidate })}
-              style={[styles.row, styles.addRow, { backgroundColor: colors.surface }]}
-            >
-              <Plus size={20} color={colors.brandPrimary} />
-              <AppText variant="rowTitle" style={styles.fill}>
-                Add “{candidate}” as new person
-              </AppText>
-            </Tappable>
-          ) : undefined
-        }
-      >
-        <View style={styles.pickerBody}>
-          <View style={styles.search}>
-            <TextField
-              label="Search people"
-              value={query}
-              onChangeText={setQuery}
-              autoCapitalize="words"
-              placeholder="Enter a name"
-              maxLength={80}
-            />
-          </View>
-          {people.isError ? (
-            <InlineNotice
-              style={styles.notice}
-              tone="offline"
-              message={errorCopy(people.error)}
-              actionLabel="Retry"
-              onAction={() => void people.refetch()}
-            />
-          ) : null}
-          <FlatList
-            data={people.data?.items ?? []}
-            keyExtractor={(p) => p.id}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.list}
-            keyboardDismissMode="on-drag"
-            ListEmptyComponent={
-              people.isPending ? (
-                <SkeletonList rows={3} />
-              ) : people.isError ? undefined : (
-                <AppText variant="secondary" color="textSecondary" style={styles.hint}>
-                  {search ? 'No matching people.' : 'No active people yet.'}
-                </AppText>
-              )
-            }
-            ItemSeparatorComponent={PersonSeparator}
-            renderItem={({ item }) => (
-              <Tappable
-                accessibilityRole="button"
-                onPress={() => choose({ kind: 'existing', id: item.id, name: item.name })}
-                style={styles.row}
-              >
-                <Avatar name={item.name} />
-                <AppText variant="rowTitle" style={styles.fill}>
-                  {item.name}
-                </AppText>
-              </Tappable>
-            )}
-          />
+type PickerProps = { allowNew: boolean; onPick: (value: PersonChoice) => void };
+
+export function PersonPicker({ allowNew, onPick }: PickerProps) {
+  const { colors } = useTheme();
+  const [query, setQuery] = useState('');
+  const candidate = normalizeText(query);
+  const search = useDebounced(candidate);
+  const people = usePeople(search ? { search } : {});
+  const canAdd =
+    allowNew &&
+    !!candidate &&
+    search === candidate &&
+    people.isSuccess &&
+    !people.data.items.some((person) => nameKey(person.name) === nameKey(candidate));
+  const choose = (choice: PersonChoice) => {
+    Keyboard.dismiss();
+    onPick(choice);
+  };
+  return (
+    <View style={styles.pickerBody}>
+      <View style={styles.search}>
+        <TextField
+          label="Search people"
+          value={query}
+          onChangeText={setQuery}
+          autoCapitalize="words"
+          placeholder="Enter a name"
+          maxLength={80}
+        />
+      </View>
+      {canAdd ? (
+        <View style={styles.addAction}>
+          <Tappable
+            accessibilityRole="button"
+            onPress={() => choose({ kind: 'new', name: candidate })}
+            style={[styles.row, styles.addRow, { backgroundColor: colors.surface }]}
+          >
+            <Plus size={20} color={colors.brandPrimary} />
+            <AppText variant="rowTitle" style={styles.fill}>
+              Add “{candidate}” as new person
+            </AppText>
+          </Tappable>
         </View>
-      </BottomSheet>
+      ) : null}
+      {people.isError ? (
+        <InlineNotice
+          style={styles.notice}
+          tone="offline"
+          message={errorCopy(people.error)}
+          actionLabel="Retry"
+          onAction={() => void people.refetch()}
+        />
+      ) : null}
+      <FlatList
+        data={people.data?.items ?? []}
+        keyExtractor={(p) => p.id}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.list}
+        keyboardDismissMode="on-drag"
+        ListEmptyComponent={
+          people.isPending ? (
+            <SkeletonList rows={3} />
+          ) : people.isError ? undefined : (
+            <AppText variant="secondary" color="textSecondary" style={styles.hint}>
+              {search ? 'No matching people.' : 'No active people yet.'}
+            </AppText>
+          )
+        }
+        ItemSeparatorComponent={PersonSeparator}
+        renderItem={({ item }) => (
+          <Tappable
+            accessibilityRole="button"
+            onPress={() => choose({ kind: 'existing', id: item.id, name: item.name })}
+            style={styles.row}
+          >
+            <Avatar name={item.name} />
+            <AppText variant="rowTitle" style={styles.fill}>
+              {item.name}
+            </AppText>
+          </Tappable>
+        )}
+      />
     </View>
   );
 }
@@ -196,6 +187,7 @@ const styles = StyleSheet.create({
     padding: space.s4,
     minHeight: 64,
   },
+  addAction: { paddingHorizontal: space.s5, paddingBottom: space.s2 },
   addRow: { borderRadius: radius.md, minHeight: 48, overflow: 'hidden' },
   hint: { padding: space.s4 },
 });

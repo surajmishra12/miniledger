@@ -16,9 +16,8 @@ import Animated, {
 
 import { ActionSheet } from '@/components/ActionSheet';
 import { AppText } from '@/components/AppText';
-import { BottomSheet } from '@/components/BottomSheet';
+import { BottomSheet, confirmInSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
-import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ControlPressable } from '@/components/ControlPressable';
 import { EmptyState } from '@/components/EmptyState';
 import { Header } from '@/components/Header';
@@ -377,9 +376,23 @@ export default function LoanDetailScreen() {
       />
 
       <ActionSheet
-        visible={dialog?.kind === 'menu'}
+        visible={dialog?.kind === 'menu' || dialog?.kind === 'delete'}
         title="Loan"
-        onClose={() => setDialog((d) => (d?.kind === 'menu' ? null : d))}
+        dismissDisabled={remove.isPending}
+        onClose={() => setDialog(null)}
+        step={
+          dialog?.kind === 'delete'
+            ? confirmInSheet({
+                title: 'Delete this loan?',
+                message: 'This will remove its repayment history and update your totals.',
+                label: 'Delete loan',
+                destructive: true,
+                loading: remove.isPending,
+                onBack: () => setDialog({ kind: 'menu' }),
+                onConfirm: () => void doDelete(),
+              })
+            : undefined
+        }
         actions={[
           {
             label: 'Edit loan',
@@ -390,14 +403,33 @@ export default function LoanDetailScreen() {
             label: 'Delete loan',
             icon: Trash2,
             destructive: true,
+            opensStep: true,
             onPress: () => setDialog({ kind: 'delete' }),
           },
         ]}
       />
       <ActionSheet
-        visible={dialog?.kind === 'repaymentMenu'}
+        visible={dialog?.kind === 'repaymentMenu' || dialog?.kind === 'removeRepayment'}
         title="Repayment"
-        onClose={() => setDialog((d) => (d?.kind === 'repaymentMenu' ? null : d))}
+        dismissDisabled={removeRepayment.isPending}
+        onClose={() => setDialog(null)}
+        step={
+          dialog?.kind === 'removeRepayment'
+            ? confirmInSheet({
+                title: 'Remove this repayment?',
+                message: 'The remaining balance will increase.',
+                label: 'Remove',
+                destructive: true,
+                loading: removeRepayment.isPending,
+                onBack: () => setDialog({ kind: 'repaymentMenu', repayment: dialog.repayment }),
+                onConfirm: () =>
+                  void run(
+                    () => removeRepayment.mutateAsync(dialog.repayment.id),
+                    'Repayment removed',
+                  ),
+              })
+            : undefined
+        }
         actions={
           dialog?.kind === 'repaymentMenu'
             ? [
@@ -410,6 +442,7 @@ export default function LoanDetailScreen() {
                   label: 'Remove',
                   icon: Trash2,
                   destructive: true,
+                  opensStep: true,
                   onPress: () =>
                     setDialog({ kind: 'removeRepayment', repayment: dialog.repayment }),
                 },
@@ -440,30 +473,6 @@ export default function LoanDetailScreen() {
             : `Record the remaining balance paid back to ${data.person.name} today.`}
         </AppText>
       </BottomSheet>
-      <ConfirmDialog
-        visible={dialog?.kind === 'delete'}
-        title="Delete this loan?"
-        body="This will remove its repayment history and update your totals."
-        confirmLabel="Delete loan"
-        destructive
-        loading={remove.isPending}
-        onCancel={() => setDialog(null)}
-        onConfirm={() => void doDelete()}
-      />
-      <ConfirmDialog
-        visible={dialog?.kind === 'removeRepayment'}
-        title="Remove this repayment?"
-        body="The remaining balance will increase."
-        confirmLabel="Remove"
-        destructive
-        loading={removeRepayment.isPending}
-        onCancel={() => setDialog(null)}
-        onConfirm={() => {
-          if (dialog?.kind !== 'removeRepayment') return;
-          const repaymentId = dialog.repayment.id;
-          void run(() => removeRepayment.mutateAsync(repaymentId), 'Repayment removed');
-        }}
-      />
     </Screen>
   );
 }
