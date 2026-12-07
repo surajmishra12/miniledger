@@ -6,7 +6,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CheckCheck, ChevronRight, EllipsisVertical, Pencil, Trash2 } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -19,6 +19,7 @@ import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { ControlPressable } from '@/components/ControlPressable';
 import { EmptyState } from '@/components/EmptyState';
 import { Header } from '@/components/Header';
 import { IconButton } from '@/components/IconButton';
@@ -260,18 +261,17 @@ export default function LoanDetailScreen() {
           <View style={styles.actions}>
             <Button
               label="Record repayment"
+              style={styles.recordAction}
               onPress={() => router.push(`/loans/${data.id}/repayments/new`)}
             />
             <Button
-              variant="ghost"
-              compact
+              variant="tonal"
+              style={styles.settleAction}
               label="Mark as repaid"
               onPress={() => setDialog({ kind: 'settle' })}
             />
           </View>
-        ) : (
-          <SettledBlock celebrate={celebrate} />
-        )
+        ) : null
       }
     >
       <Header
@@ -289,6 +289,7 @@ export default function LoanDetailScreen() {
         keyExtractor={(repayment) => repayment.id}
         renderItem={renderRepayment}
         contentContainerStyle={styles.list}
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={loan.isRefetching}
@@ -299,11 +300,12 @@ export default function LoanDetailScreen() {
         }
         ListHeaderComponent={
           <View style={styles.detailHeader}>
-            <Pressable
+            <ControlPressable
               accessibilityRole="link"
               accessibilityHint="Opens this person's loans"
               onPress={() => router.push(`/people/${data.person.id}`)}
-              style={({ pressed }) => [styles.person, pressed && { opacity: 0.7 }]}
+              style={styles.person}
+              feedbackColor={colors.surfaceMuted}
             >
               <AppText
                 variant="title"
@@ -314,7 +316,7 @@ export default function LoanDetailScreen() {
                 {data.person.name}
               </AppText>
               <ChevronRight size={24} color={colors.textSecondary} strokeWidth={1.75} />
-            </Pressable>
+            </ControlPressable>
 
             <LoanFinancials
               loan={data}
@@ -322,6 +324,8 @@ export default function LoanDetailScreen() {
                 lent && outstanding ? () => void shareReminder(loanReminder(data)) : undefined
               }
             />
+
+            {outstanding ? null : <SettledBlock celebrate={celebrate} />}
 
             {receiptFailed === '1' && !receipt.uri ? (
               <InlineNotice tone="danger" message={RECEIPT_COPY.saveFailed} />
@@ -466,12 +470,20 @@ export default function LoanDetailScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  person: { flexDirection: 'row', alignItems: 'center', gap: space.s2, minHeight: 48 },
+  person: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s2,
+    minHeight: 48,
+    borderRadius: radius.md,
+  },
   section: { gap: space.s3 },
   screen: { gap: 0, paddingBottom: 0 },
   list: { paddingBottom: space.s5 },
   detailHeader: { paddingBottom: space.s3, gap: space.s4 },
-  actions: { gap: space.s1 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s2 },
+  recordAction: { flexGrow: 2, flexBasis: 152, minHeight: 48, paddingHorizontal: space.s2 },
+  settleAction: { flexGrow: 1, flexBasis: 126, minHeight: 48, paddingHorizontal: space.s2 },
   receipt: { marginTop: space.s5 },
   settledCheck: {
     width: 36,

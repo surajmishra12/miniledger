@@ -1,10 +1,11 @@
 import type { LucideIcon } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/theme/theme-provider';
-import { MIN_TOUCH_TARGET, space, type ColorTokens } from '@/theme/tokens';
+import { MIN_TOUCH_TARGET, radius, space, type ColorTokens } from '@/theme/tokens';
 
 import { AppText } from './AppText';
+import { ControlPressable } from './ControlPressable';
 
 type Props = {
   title: string;
@@ -35,16 +36,17 @@ export function SectionHeader({
         </AppText>
       </View>
       {actionLabel && onAction ? (
-        <Pressable
+        <ControlPressable
           accessibilityRole="button"
           onPress={onAction}
           hitSlop={8}
-          style={({ pressed }) => [styles.action, pressed && { opacity: 0.6 }]}
+          style={styles.action}
+          feedbackColor={colors.surfaceMuted}
         >
           <AppText variant="button" color="brandPrimary">
             {actionLabel}
           </AppText>
-        </Pressable>
+        </ControlPressable>
       ) : null}
     </View>
   );
@@ -55,5 +57,10 @@ const styles = StyleSheet.create({
   section: { minHeight: MIN_TOUCH_TARGET, marginTop: space.s4 },
   overline: { minHeight: 36, paddingTop: space.s4, paddingBottom: space.s2 },
   title: { flexDirection: 'row', alignItems: 'center', gap: space.s2, flexShrink: 1 },
-  action: { minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', paddingHorizontal: space.s1 },
+  action: {
+    minHeight: MIN_TOUCH_TARGET,
+    justifyContent: 'center',
+    paddingHorizontal: space.s2,
+    borderRadius: radius.full,
+  },
 });

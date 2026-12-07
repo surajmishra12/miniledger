@@ -1,4 +1,6 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+
+import { ControlPressable } from './ControlPressable';
 
 import { useTheme } from '@/theme/theme-provider';
 import { MIN_TOUCH_TARGET, radius, space } from '@/theme/tokens';
@@ -15,14 +17,14 @@ export function RadioRow({
   selected: boolean;
   onPress: () => void;
 }) {
-  const { colors, ripple } = useTheme();
+  const { colors } = useTheme();
   return (
-    <Pressable
+    <ControlPressable
       accessibilityRole="radio"
       accessibilityState={{ selected }}
-      android_ripple={{ color: ripple }}
+      feedbackColor={colors.surfaceMuted}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceMuted }]}
+      style={styles.row}
     >
       <View
         style={[
@@ -35,7 +37,7 @@ export function RadioRow({
         ) : null}
       </View>
       <AppText style={styles.label}>{label}</AppText>
-    </Pressable>
+    </ControlPressable>
   );
 }
 

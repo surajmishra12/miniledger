@@ -1,20 +1,14 @@
 import type { LucideIcon } from 'lucide-react-native';
-import {
-  ActivityIndicator,
-  Animated,
-  Pressable,
-  StyleSheet,
-  View,
-  type ViewStyle,
-} from 'react-native';
+import { ActivityIndicator, Animated, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { usePressFeedback } from '@/lib/press';
 import { useTheme } from '@/theme/theme-provider';
 import { MIN_TOUCH_TARGET, radius, space, type ColorTokens } from '@/theme/tokens';
 
 import { AppText } from './AppText';
+import { ControlPressable } from './ControlPressable';
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+const AnimatedPressable = Animated.createAnimatedComponent(ControlPressable);
 
 export type ButtonVariant = 'primary' | 'tonal' | 'secondary' | 'destructive' | 'ghost';
 
@@ -84,9 +78,7 @@ export function Button({
     ? variant === 'ghost'
       ? 'transparent'
       : colors.surfaceMuted
-    : press.pressed
-      ? p.pressed
-      : p.bg;
+    : p.bg;
 
   return (
     <AnimatedPressable
@@ -95,6 +87,8 @@ export function Button({
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
+      feedbackColor={p.pressed}
+      focusColor={variant === 'primary' ? colors.onBrand : colors.focusRing}
       onPress={onPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}

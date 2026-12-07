@@ -6,7 +6,7 @@
 import { useRouter } from 'expo-router';
 import { ArrowRight } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
@@ -22,6 +22,7 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
+import { ControlPressable } from '@/components/ControlPressable';
 import { HeroWallet } from '@/components/HeroWallet';
 import { Wordmark } from '@/components/Wordmark';
 import { HandoverArt, LedgerArt, ReminderArt } from '@/features/onboarding/illustrations';
@@ -177,17 +178,18 @@ export default function WelcomeScreen() {
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.canvas }]}>
       <View style={styles.topBar}>
         {page < LAST ? (
-          <Pressable
+          <ControlPressable
             accessibilityRole="button"
             accessibilityLabel="Skip introduction"
             onPress={done}
             hitSlop={12}
-            style={({ pressed }) => [styles.skip, pressed && { opacity: 0.6 }]}
+            style={styles.skip}
+            feedbackColor={colors.brandSubtle}
           >
             <AppText variant="button" color="textSecondary">
               Skip
             </AppText>
-          </Pressable>
+          </ControlPressable>
         ) : null}
       </View>
 
@@ -231,16 +233,23 @@ export default function WelcomeScreen() {
             <Dot key={p.key} index={i} x={x} width={width} />
           ))}
         </View>
-        <Pressable
+        <ControlPressable
           accessibilityRole="button"
           accessibilityLabel={page >= LAST ? 'Get started' : 'Next'}
           onPress={next}
+          focusColor={false}
         >
-          {({ pressed }) => (
+          {({ highlighted, focused }) => (
             <Animated.View
               style={[
                 styles.next,
-                { backgroundColor: pressed ? colors.brandPressed : colors.brandPrimary },
+                { backgroundColor: highlighted ? colors.brandPressed : colors.brandPrimary },
+                focused && {
+                  outlineColor: colors.onBrand,
+                  outlineWidth: 2,
+                  outlineStyle: 'solid',
+                  outlineOffset: -3,
+                },
                 button,
               ]}
             >
@@ -254,7 +263,7 @@ export default function WelcomeScreen() {
               </Animated.View>
             </Animated.View>
           )}
-        </Pressable>
+        </ControlPressable>
       </View>
     </SafeAreaView>
   );
@@ -268,7 +277,12 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     paddingHorizontal: space.s5,
   },
-  skip: { minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', paddingHorizontal: space.s2 },
+  skip: {
+    minHeight: MIN_TOUCH_TARGET,
+    justifyContent: 'center',
+    paddingHorizontal: space.s2,
+    borderRadius: radius.full,
+  },
   brand: { alignItems: 'center', gap: space.s2, paddingHorizontal: space.s6 },
   pager: { flexGrow: 1 },
   page: {

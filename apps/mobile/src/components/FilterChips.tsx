@@ -1,5 +1,7 @@
 import { Check } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+
+import { ControlPressable } from './ControlPressable';
 
 import { haptics } from '@/lib/haptics';
 import { useTheme } from '@/theme/theme-provider';
@@ -16,18 +18,18 @@ type Props<T extends string> = {
 
 /** Single-select chips wrap so every option stays visible at large text sizes. */
 export function FilterChips<T extends string>({ options, value, onChange, label }: Props<T>) {
-  const { colors, ripple } = useTheme();
+  const { colors } = useTheme();
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.row}>
       {options.map((option) => {
         const selected = option.value === value;
         return (
-          <Pressable
+          <ControlPressable
             key={option.value}
             accessibilityRole="radio"
             accessibilityLabel={option.label}
             accessibilityState={{ selected }}
-            android_ripple={{ color: ripple }}
+            feedbackColor={colors.surfaceMuted}
             onPress={() => {
               if (!selected) haptics.selection();
               onChange(option.value);
@@ -48,7 +50,7 @@ export function FilterChips<T extends string>({ options, value, onChange, label 
             >
               {option.label}
             </AppText>
-          </Pressable>
+          </ControlPressable>
         );
       })}
     </View>

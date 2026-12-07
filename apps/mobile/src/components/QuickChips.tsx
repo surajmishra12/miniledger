@@ -1,4 +1,6 @@
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
+
+import { ControlPressable } from './ControlPressable';
 
 import { haptics } from '@/lib/haptics';
 import { useTheme } from '@/theme/theme-provider';
@@ -34,7 +36,7 @@ export function QuickChips({ chips, selectedKey, onPick, label }: Props) {
       {chips.map((chip) => {
         const selected = chip.key === selectedKey;
         return (
-          <Pressable
+          <ControlPressable
             key={chip.key}
             accessibilityRole="button"
             accessibilityLabel={chip.accessibilityLabel ?? chip.label}
@@ -44,12 +46,12 @@ export function QuickChips({ chips, selectedKey, onPick, label }: Props) {
               haptics.selection();
               onPick(chip.key);
             }}
-            style={({ pressed }) => [
+            feedbackColor={colors.surfaceMuted}
+            style={[
               styles.chip,
               {
                 backgroundColor: selected ? colors.brandSubtle : colors.surface,
                 borderColor: selected ? colors.brandPrimary : colors.outline,
-                opacity: pressed ? 0.7 : 1,
               },
             ]}
           >
@@ -61,7 +63,7 @@ export function QuickChips({ chips, selectedKey, onPick, label }: Props) {
             >
               {chip.label}
             </AppText>
-          </Pressable>
+          </ControlPressable>
         );
       })}
     </ScrollView>

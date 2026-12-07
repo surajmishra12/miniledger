@@ -21,11 +21,13 @@ import {
 } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Linking, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Header } from '@/components/Header';
+import { Tappable } from '@/components/Tappable';
 import { TONES, type BadgeTone } from '@/components/IconBadge';
 import { RadioRow } from '@/components/RadioRow';
 import { Screen } from '@/components/Screen';
@@ -107,13 +109,9 @@ function Row({
     );
   }
   return (
-    <Pressable
-      accessibilityRole={external ? 'link' : 'button'}
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceMuted }]}
-    >
+    <Tappable accessibilityRole={external ? 'link' : 'button'} onPress={onPress} style={styles.row}>
       {content}
-    </Pressable>
+    </Tappable>
   );
 }
 
@@ -148,43 +146,46 @@ function DisplayNameDialog({
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={() => onClose(false)}>
-      <Pressable
-        accessibilityLabel="Close dialog"
-        style={[styles.scrim, { backgroundColor: colors.scrim }]}
-        onPress={save.isPending ? undefined : () => onClose(false)}
-      >
+      <GestureHandlerRootView style={styles.modalRoot}>
         <Pressable
-          style={[styles.dialog, { backgroundColor: colors.surfaceRaised }]}
-          onPress={() => undefined}
+          accessible={false}
+          focusable={false}
+          style={[styles.scrim, { backgroundColor: colors.scrim }]}
+          onPress={save.isPending ? undefined : () => onClose(false)}
         >
-          <AppText variant="section" accessibilityRole="header">
-            Display name
-          </AppText>
-          <TextField
-            label="Display name (optional)"
-            value={value}
-            onChangeText={(text) => {
-              setValue(text);
-              setError(undefined);
-            }}
-            autoFocus
-            autoCapitalize="words"
-            maxLength={60}
-            error={error}
-            onSubmitEditing={() => void submit()}
-          />
-          <View style={styles.actions}>
-            <Button
-              variant="secondary"
-              compact
-              label="Cancel"
-              disabled={save.isPending}
-              onPress={() => onClose(false)}
+          <Pressable
+            style={[styles.dialog, { backgroundColor: colors.surfaceRaised }]}
+            onPress={() => undefined}
+          >
+            <AppText variant="section" accessibilityRole="header">
+              Display name
+            </AppText>
+            <TextField
+              label="Display name (optional)"
+              value={value}
+              onChangeText={(text) => {
+                setValue(text);
+                setError(undefined);
+              }}
+              autoFocus
+              autoCapitalize="words"
+              maxLength={60}
+              error={error}
+              onSubmitEditing={() => void submit()}
             />
-            <Button compact label="Save" loading={save.isPending} onPress={() => void submit()} />
-          </View>
+            <View style={styles.actions}>
+              <Button
+                variant="secondary"
+                compact
+                label="Cancel"
+                disabled={save.isPending}
+                onPress={() => onClose(false)}
+              />
+              <Button compact label="Save" loading={save.isPending} onPress={() => void submit()} />
+            </View>
+          </Pressable>
         </Pressable>
-      </Pressable>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
@@ -317,6 +318,7 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  modalRoot: { flex: 1 },
   section: { gap: space.s2 },
   paragraph: { alignItems: 'flex-start' },
   radios: { padding: space.s2 },

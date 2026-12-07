@@ -1,23 +1,46 @@
-import { Pressable, type PressableProps } from 'react-native';
+import { useState, type ComponentProps } from 'react';
+import type { StyleProp, ViewStyle } from 'react-native';
+import { Touchable } from 'react-native-gesture-handler';
 
 import { useTheme } from '@/theme/theme-provider';
+import { radius } from '@/theme/tokens';
 
-/** Native state feedback keeps every scrolling row free of React state and animation nodes. */
-export function Tappable({ style, disabled, ...props }: PressableProps) {
-  const { colors, ripple } = useTheme();
+type Props = Pick<
+  ComponentProps<typeof Touchable>,
+  'accessibilityRole' | 'accessibilityLabel' | 'accessibilityHint' | 'children' | 'disabled'
+> & { onPress: () => void; style?: StyleProp<ViewStyle> };
+
+/** One native view per row, with a rounded state layer only while interacting. */
+export function Tappable({ style, disabled, ...props }: Props) {
+  const { colors } = useTheme();
+  const [pressed, setPressed] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const highlighted = !disabled && (pressed || hovered || focused);
   return (
-    <Pressable
+    <Touchable
       {...props}
+      accessible
       disabled={disabled}
-      android_ripple={disabled ? undefined : { color: ripple }}
-      style={
-        process.env.EXPO_OS === 'android'
-          ? style
-          : (state) => [
-              typeof style === 'function' ? style(state) : style,
-              state.pressed ? { backgroundColor: colors.surfaceMuted } : null,
-            ]
-      }
+      accessibilityState={{ disabled }}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={[
+        highlighted && { borderRadius: radius.sm },
+        style,
+        highlighted && { backgroundColor: colors.brandSubtle },
+        focused &&
+          !disabled && {
+            outlineWidth: 2,
+            outlineStyle: 'solid',
+            outlineOffset: -2,
+            outlineColor: colors.focusRing,
+          },
+      ]}
     />
   );
 }

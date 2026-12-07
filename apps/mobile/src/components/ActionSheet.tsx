@@ -1,6 +1,8 @@
 import { X, type LucideIcon } from 'lucide-react-native';
 import { useRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+
+import { ControlPressable } from './ControlPressable';
 
 import { useTheme } from '@/theme/theme-provider';
 import { MIN_TOUCH_TARGET, radius, space, type ColorTokens } from '@/theme/tokens';
@@ -34,18 +36,18 @@ function Row({
   color: keyof ColorTokens;
   onPress: () => void;
 }) {
-  const { colors, ripple } = useTheme();
+  const { colors } = useTheme();
   return (
-    <Pressable
+    <ControlPressable
       accessibilityRole="menuitem"
       accessibilityLabel={label}
       onPress={onPress}
-      android_ripple={{ color: ripple }}
+      feedbackColor={colors.surfaceMuted}
       style={styles.row}
     >
       {Icon ? <Icon size={22} color={colors[color]} strokeWidth={1.75} /> : null}
       <AppText color={color}>{label}</AppText>
-    </Pressable>
+    </ControlPressable>
   );
 }
 

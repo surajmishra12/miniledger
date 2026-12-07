@@ -1,12 +1,13 @@
 import { formatPaise, type SummaryDto } from '@miniledger/shared';
-import { ArrowDownLeft, ArrowUpRight, type LucideIcon } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, type LucideIcon } from 'lucide-react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { plural } from '@/lib/format';
 import { useTheme } from '@/theme/theme-provider';
 import { radius, space } from '@/theme/tokens';
 
 import { AppText } from './AppText';
+import { ControlPressable } from './ControlPressable';
 
 function Balance({
   label,
@@ -26,20 +27,28 @@ function Balance({
   const { colors } = useTheme();
   const amount = formatPaise(paise);
   return (
-    <Pressable
+    <ControlPressable
       accessibilityRole="button"
       accessibilityLabel={`${label}, ${amount}, ${breakdown}`}
       accessibilityHint="Shows matching loans"
-      android_ripple={{ color: `${colors.onHero}22` }}
+      feedbackColor={colors.brandPressed}
+      focusColor={colors.onHeroMuted}
       style={styles.balance}
       onPress={onPress}
     >
-      <View style={styles.label}>
-        <Icon size={18} color={colors.onHeroMuted} strokeWidth={2} />
-        <AppText variant="secondary" color="onHeroMuted" weight="600" style={styles.labelText}>
-          {label}
-        </AppText>
+      <View style={styles.balanceTop}>
+        <View style={[styles.direction, { backgroundColor: `${colors.onHero}18` }]}>
+          <Icon
+            size={19}
+            color={positive ? colors.onHeroPositive : colors.onHeroMuted}
+            strokeWidth={2}
+          />
+        </View>
+        <ChevronRight size={16} color={colors.onHeroMuted} strokeWidth={1.75} />
       </View>
+      <AppText variant="secondary" color="onHeroMuted" weight="600">
+        {label}
+      </AppText>
       <AppText
         variant="title"
         color={positive && paise > 0 ? 'onHeroPositive' : 'onHero'}
@@ -52,7 +61,7 @@ function Balance({
       <AppText variant="secondary" color="onHeroMuted">
         {breakdown}
       </AppText>
-    </Pressable>
+    </ControlPressable>
   );
 }
 
@@ -97,13 +106,13 @@ export function SummaryHero({
       {summary.totalLent > 0 ? (
         <View style={[styles.totals, { borderColor: `${colors.onHero}35` }]}>
           <AppText variant="secondary" color="onHeroMuted" tabular>
-            Lent{' '}
+            Lent to date{' '}
             <AppText variant="secondary" color="onHero" weight="600" tabular>
               {formatPaise(summary.totalLent)}
             </AppText>
           </AppText>
           <AppText variant="secondary" color="onHeroMuted" tabular>
-            Repaid{' '}
+            Repaid to you{' '}
             <AppText variant="secondary" color="onHero" weight="600" tabular>
               {formatPaise(summary.totalRepaid)}
             </AppText>
@@ -116,17 +125,36 @@ export function SummaryHero({
 
 const styles = StyleSheet.create({
   card: { borderRadius: radius.xl, overflow: 'hidden' },
-  balances: { flexDirection: 'row' },
-  balance: { flex: 1, paddingHorizontal: space.s3, paddingVertical: space.s4, gap: space.s1 },
-  label: { flexDirection: 'row', alignItems: 'center', gap: space.s1 },
-  labelText: { flexShrink: 1 },
+  balances: { flexDirection: 'row', padding: space.s2 },
+  balance: {
+    flex: 1,
+    minWidth: 0,
+    borderRadius: radius.lg,
+    paddingHorizontal: space.s3,
+    paddingVertical: space.s3,
+    gap: space.s1,
+  },
+  balanceTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: space.s1,
+  },
+  direction: {
+    height: 34,
+    width: 34,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   divider: { width: StyleSheet.hairlineWidth, marginVertical: space.s4 },
   totals: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     columnGap: space.s4,
     rowGap: space.s1,
-    paddingHorizontal: space.s3,
+    justifyContent: 'space-between',
+    paddingHorizontal: space.s5,
     paddingVertical: space.s3,
     borderTopWidth: StyleSheet.hairlineWidth,
   },

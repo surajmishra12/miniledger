@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { haptics } from '@/lib/haptics';
 import { useTheme } from '@/theme/theme-provider';
@@ -50,50 +51,54 @@ export function ConfirmDialog({
       onRequestClose={loading ? () => undefined : onCancel}
       statusBarTranslucent
     >
-      <Pressable
-        accessibilityLabel="Close dialog"
-        style={[styles.scrim, { backgroundColor: colors.scrim }]}
-        onPress={loading ? undefined : onCancel}
-      >
+      <GestureHandlerRootView style={styles.modalRoot}>
         <Pressable
-          accessibilityRole="alert"
-          accessibilityViewIsModal
-          style={[
-            styles.dialog,
-            { backgroundColor: colors.surfaceRaised },
-            scheme === 'light' ? [styles.shadow, { shadowColor: colors.textPrimary }] : null,
-          ]}
-          onPress={() => undefined}
+          accessible={false}
+          focusable={false}
+          style={[styles.scrim, { backgroundColor: colors.scrim }]}
+          onPress={loading ? undefined : onCancel}
         >
-          <AppText variant="section" accessibilityRole="header">
-            {title}
-          </AppText>
-          {body ? <AppText color="textSecondary">{body}</AppText> : null}
-          <View style={styles.actions}>
-            {cancelLabel ? (
+          <Pressable
+            accessibilityRole="alert"
+            accessibilityViewIsModal
+            style={[
+              styles.dialog,
+              { backgroundColor: colors.surfaceRaised },
+              scheme === 'light' ? [styles.shadow, { shadowColor: colors.textPrimary }] : null,
+            ]}
+            onPress={() => undefined}
+          >
+            <AppText variant="section" accessibilityRole="header">
+              {title}
+            </AppText>
+            {body ? <AppText color="textSecondary">{body}</AppText> : null}
+            <View style={styles.actions}>
+              {cancelLabel ? (
+                <Button
+                  variant="secondary"
+                  label={cancelLabel}
+                  onPress={onCancel}
+                  disabled={loading}
+                  compact
+                />
+              ) : null}
               <Button
-                variant="secondary"
-                label={cancelLabel}
-                onPress={onCancel}
-                disabled={loading}
+                variant={destructive ? 'destructive' : 'primary'}
+                label={confirmLabel}
+                onPress={onConfirm}
+                loading={loading}
                 compact
               />
-            ) : null}
-            <Button
-              variant={destructive ? 'destructive' : 'primary'}
-              label={confirmLabel}
-              onPress={onConfirm}
-              loading={loading}
-              compact
-            />
-          </View>
+            </View>
+          </Pressable>
         </Pressable>
-      </Pressable>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  modalRoot: { flex: 1 },
   scrim: { flex: 1, justifyContent: 'center', padding: space.s6 },
   dialog: {
     borderRadius: radius.xl,

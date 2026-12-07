@@ -1,12 +1,13 @@
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { CalendarDays } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { dateFromIso, deviceToday, formatDateLong, isoFromDate } from '@/lib/format';
 import { useTheme } from '@/theme/theme-provider';
 import { radius, space } from '@/theme/tokens';
 
 import { AppText } from './AppText';
+import { ControlPressable } from './ControlPressable';
 
 type Props = {
   label: string;
@@ -49,17 +50,17 @@ export function DateField({
       <AppText variant="secondary" color="textSecondary">
         {label}
       </AppText>
-      <Pressable
+      <ControlPressable
         accessibilityRole="button"
         accessibilityLabel={`${label}, ${value ? formatDateLong(value) : 'not set'}`}
         accessibilityHint="Opens a date picker"
         onPress={open}
-        style={({ pressed }) => [
+        style={({ highlighted }) => [
           styles.box,
           {
             borderColor: error ? colors.dangerText : colors.outlineStrong,
             borderWidth: error ? 2 : 1,
-            backgroundColor: pressed ? colors.surfaceMuted : colors.surface,
+            backgroundColor: highlighted ? colors.surfaceMuted : colors.surface,
           },
         ]}
       >
@@ -67,7 +68,7 @@ export function DateField({
         <AppText color={value ? 'textPrimary' : 'textTertiary'}>
           {value ? formatDateLong(value) : placeholder}
         </AppText>
-      </Pressable>
+      </ControlPressable>
       {error ? (
         <AppText variant="secondary" color="dangerText" accessibilityLiveRegion="polite">
           {error}

@@ -1,4 +1,6 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+
+import { ControlPressable } from './ControlPressable';
 
 import { haptics } from '@/lib/haptics';
 import { useTheme } from '@/theme/theme-provider';
@@ -24,7 +26,7 @@ export function SegmentedControl<T extends string>({
   label,
   disabled,
 }: Props<T>) {
-  const { colors, ripple } = useTheme();
+  const { colors } = useTheme();
   return (
     <View
       accessibilityRole="radiogroup"
@@ -34,22 +36,21 @@ export function SegmentedControl<T extends string>({
       {options.map((option) => {
         const selected = option.value === value;
         return (
-          <Pressable
+          <ControlPressable
             key={option.value}
             accessibilityRole="radio"
             accessibilityLabel={option.label}
             accessibilityState={{ selected, disabled }}
-            android_ripple={{ color: ripple }}
             disabled={disabled}
             onPress={() => {
               if (selected) return;
               haptics.selection();
               onChange(option.value);
             }}
-            style={({ pressed }) => [
+            style={({ highlighted }) => [
               styles.segment,
               {
-                backgroundColor: selected || pressed ? colors.brandSubtle : 'transparent',
+                backgroundColor: selected || highlighted ? colors.brandSubtle : 'transparent',
                 borderColor: selected ? colors.outline : 'transparent',
               },
             ]}
@@ -61,7 +62,7 @@ export function SegmentedControl<T extends string>({
             >
               {option.label}
             </AppText>
-          </Pressable>
+          </ControlPressable>
         );
       })}
     </View>

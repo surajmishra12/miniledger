@@ -1,14 +1,15 @@
 import { formatPaise, type LoanDto } from '@miniledger/shared';
 import { ArrowDownLeft, ArrowUpRight } from 'lucide-react-native';
 import { memo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { dueStatus } from '@/lib/format';
 import { loanReminder, shareReminder } from '@/lib/remind';
 import { useTheme } from '@/theme/theme-provider';
-import { MIN_TOUCH_TARGET, space, type ColorTokens } from '@/theme/tokens';
+import { MIN_TOUCH_TARGET, radius, space, type ColorTokens } from '@/theme/tokens';
 
 import { AppText } from './AppText';
+import { ControlPressable } from './ControlPressable';
 import { IconBadge } from './IconBadge';
 import { Tappable } from './Tappable';
 
@@ -41,7 +42,7 @@ export const LoanRow = memo(function LoanRow({
   compact = false,
   separated = false,
 }: Props) {
-  const { colors, ripple } = useTheme();
+  const { colors } = useTheme();
   const lent = loan.direction === 'LENT';
   const status = dueStatus(loan);
   const repaid = loan.repaymentStatus === 'REPAID';
@@ -52,7 +53,13 @@ export const LoanRow = memo(function LoanRow({
   const title = showPerson
     ? loan.person.name
     : `${lent ? 'Lent' : 'Borrowed'} ${repaid ? balance : formatPaise(loan.principalPaise)}`;
-  const statusLine = showPerson ? `${lent ? 'Lent' : 'Borrowed'} · ${status.label}` : status.label;
+  const amountColor = repaid
+    ? 'textTertiary'
+    : compact && loan.isOverdue
+      ? 'dangerText'
+      : compact && lent
+        ? 'lentText'
+        : 'textPrimary';
 
   return (
     <Tappable
@@ -91,35 +98,34 @@ export const LoanRow = memo(function LoanRow({
           {title}
         </AppText>
         <AppText variant="secondary" color={TONE_TEXT[status.tone]} numberOfLines={2}>
-          {statusLine}
+          {showPerson ? (
+            <AppText variant="secondary" color="textSecondary">
+              {lent ? 'Lent' : 'Borrowed'} ·{' '}
+            </AppText>
+          ) : null}
+          {status.label}
         </AppText>
       </View>
       <View style={styles.right}>
         {/* Inside Person detail a repaid loan's title already carries its amount. */}
         {repaid && !showPerson ? null : (
-          <AppText
-            variant="rowTitle"
-            weight="700"
-            tabular
-            align="right"
-            color={repaid ? 'textTertiary' : 'textPrimary'}
-          >
+          <AppText variant="rowTitle" weight="700" tabular align="right" color={amountColor}>
             {balance}
           </AppText>
         )}
         {canRemind ? (
-          <Pressable
+          <ControlPressable
             accessibilityRole="button"
             accessibilityLabel={`Remind ${loan.person.name}`}
             accessibilityHint="Opens your apps to send a reminder message"
-            android_ripple={{ color: ripple }}
+            feedbackColor={colors.brandSubtle}
             onPress={() => void shareReminder(loanReminder(loan))}
-            style={({ pressed }) => [styles.remind, pressed && { opacity: 0.6 }]}
+            style={styles.remind}
           >
             <AppText variant="secondary" weight="600" color="brandPrimary">
               Remind
             </AppText>
-          </Pressable>
+          </ControlPressable>
         ) : partial ? (
           <AppText variant="secondary" color="textSecondary" tabular>
             of {formatPaise(loan.principalPaise)}
@@ -143,8 +149,13 @@ const styles = StyleSheet.create({
     paddingVertical: space.s3,
     minHeight: 72,
   },
-  compact: { paddingHorizontal: space.s2 },
+  compact: { paddingHorizontal: space.s3, minHeight: 68 },
   middle: { flex: 1, gap: 2 },
   right: { alignItems: 'flex-end', gap: 2, flexShrink: 1, maxWidth: '40%' },
-  remind: { minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' },
+  remind: {
+    minHeight: MIN_TOUCH_TARGET,
+    justifyContent: 'center',
+    borderRadius: radius.full,
+    paddingHorizontal: space.s2,
+  },
 });

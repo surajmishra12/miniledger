@@ -164,6 +164,7 @@ export default function TrackerDetailScreen() {
         refreshing={refresh.isPending}
         onRefresh={() => refresh.mutate()}
         contentContainerStyle={styles.list}
+        showsVerticalScrollIndicator={false}
         ListHeaderComponent={
           <View style={styles.heading}>
             {error ? <InlineNotice tone="danger" message={error} /> : null}

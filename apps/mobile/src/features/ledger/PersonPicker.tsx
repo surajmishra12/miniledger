@@ -4,9 +4,10 @@
 import { normalizeText } from '@miniledger/shared';
 import { ChevronDown, Plus } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Keyboard, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
+import { ControlPressable } from '@/components/ControlPressable';
 import { Avatar } from '@/components/Avatar';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Tappable } from '@/components/Tappable';
@@ -54,16 +55,16 @@ export function PersonPicker({ label, value, onChange, allowNew = true, error }:
       <AppText variant="secondary" color="textSecondary">
         {label}
       </AppText>
-      <Pressable
+      <ControlPressable
         accessibilityRole="button"
         accessibilityLabel={`${label}, ${value ? value.name : 'not chosen'}`}
         onPress={() => setOpen(true)}
-        style={({ pressed }) => [
+        style={({ highlighted }) => [
           styles.field,
           {
             borderColor: error ? colors.dangerText : colors.outlineStrong,
             borderWidth: error ? 2 : 1,
-            backgroundColor: pressed ? colors.surfaceMuted : colors.surface,
+            backgroundColor: highlighted ? colors.surfaceMuted : colors.surface,
           },
         ]}
       >
@@ -81,7 +82,7 @@ export function PersonPicker({ label, value, onChange, allowNew = true, error }:
           </AppText>
         ) : null}
         <ChevronDown size={20} color={colors.textSecondary} strokeWidth={1.75} />
-      </Pressable>
+      </ControlPressable>
       {error ? (
         <AppText variant="secondary" color="dangerText" accessibilityLiveRegion="polite">
           {error}

@@ -11,6 +11,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { durations } from '@/theme/motion';
@@ -73,7 +74,9 @@ export function BottomSheet({ visible, onClosed, ...surface }: Props) {
       statusBarTranslucent
       navigationBarTranslucent
     >
-      <SheetSurface {...surface} progress={progress} />
+      <GestureHandlerRootView style={styles.modalRoot}>
+        <SheetSurface {...surface} progress={progress} />
+      </GestureHandlerRootView>
     </Modal>
   );
 }
@@ -101,6 +104,7 @@ export function SheetSurface({
       <Animated.View style={[styles.fill, { opacity: progress }]}>
         <Pressable
           accessible={false}
+          focusable={false}
           importantForAccessibility="no"
           style={[styles.fill, { backgroundColor: colors.scrim }]}
           onPress={dismissDisabled ? undefined : onClose}
@@ -149,6 +153,7 @@ export function SheetSurface({
 
 const styles = StyleSheet.create({
   fill: { ...StyleSheet.absoluteFill },
+  modalRoot: { flex: 1 },
   root: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
     flexShrink: 1,

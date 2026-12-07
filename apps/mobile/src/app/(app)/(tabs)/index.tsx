@@ -2,7 +2,7 @@ import { formatPaise, type LoanDto } from '@miniledger/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useIsFocused, useRouter, useScrollToTop } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { CheckCheck, CircleAlert, ClipboardList, Plus } from 'lucide-react-native';
+import { CheckCheck, ChevronRight, CircleAlert, ClipboardList, Plus } from 'lucide-react-native';
 import { useCallback, useRef, type ComponentRef } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -24,6 +24,7 @@ import { useLoanList, useSummary } from '@/features/ledger/api';
 import { synchronizeLedger } from '@/features/ledger/local-store';
 import { useOpenLoans } from '@/features/ledger/navigation';
 import { errorCopy } from '@/lib/error-copy';
+import { plural } from '@/lib/format';
 import { LightThemeSurface, useTheme } from '@/theme/theme-provider';
 import { radius, space } from '@/theme/tokens';
 
@@ -73,6 +74,7 @@ function HomeContent() {
       <ScrollView
         ref={scroll}
         contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={refresh.isPending}
@@ -89,7 +91,7 @@ function HomeContent() {
 
         <View style={styles.overview}>
           <AppText variant="title" accessibilityRole="header">
-            Overview
+            Loan balances
           </AppText>
           {data ? (
             <SummaryHero
@@ -106,7 +108,7 @@ function HomeContent() {
             />
           ) : (
             <View accessibilityRole="progressbar" accessibilityLabel="Loading loan balances">
-              <SkeletonBlock height={190} rounded={radius.xl} />
+              <SkeletonBlock height={214} rounded={radius.xl} />
             </View>
           )}
         </View>
@@ -121,7 +123,7 @@ function HomeContent() {
           <Button
             label="New tracker"
             icon={ClipboardList}
-            variant="tonal"
+            variant="secondary"
             style={styles.action}
             onPress={() => router.push('/trackers/new')}
           />
@@ -138,17 +140,20 @@ function HomeContent() {
             <IconBadge icon={CircleAlert} tone="danger" />
             <View style={styles.fill}>
               <AppText variant="rowTitle" color="dangerText">
-                Overdue loans
+                {data.overdueLoans > 0
+                  ? plural(data.overdueLoans, 'overdue loan')
+                  : 'Overdue loans'}
               </AppText>
               <AppText variant="secondary" color="dangerText">
                 {overdue}
               </AppText>
             </View>
+            <ChevronRight size={18} color={colors.dangerText} strokeWidth={1.75} />
           </Tappable>
         ) : null}
 
         {data ? (
-          <View>
+          <View style={styles.loans}>
             <SectionHeader
               title="Open loans"
               actionLabel={loans.length ? 'View all' : undefined}
@@ -201,17 +206,31 @@ function HomeContent() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  content: { paddingHorizontal: space.s5, paddingBottom: space.s8, gap: space.s4 },
+  content: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    paddingHorizontal: space.s5,
+    paddingTop: space.s2,
+    paddingBottom: space.s8,
+    gap: space.s4,
+  },
   topBar: {
-    minHeight: 56,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.s2,
   },
-  overview: { gap: space.s3 },
+  overview: { gap: space.s3, marginTop: space.s2 },
+  loans: { marginTop: -space.s3, gap: space.s1 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s2 },
-  action: { flexGrow: 1, flexBasis: 145, paddingHorizontal: space.s3 },
+  action: {
+    flexGrow: 1,
+    flexBasis: 130,
+    minHeight: 48,
+    paddingHorizontal: space.s3,
+  },
   notice: {
     borderRadius: radius.lg,
     flexDirection: 'row',

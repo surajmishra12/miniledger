@@ -50,7 +50,12 @@ export function OtpInput({ value, onChange, error, editable = true, autoFocus = 
   const [focused, setFocused] = useState(false);
 
   return (
-    <Pressable onPress={() => input.current?.focus()} accessible={false} style={styles.wrap}>
+    <Pressable
+      onPress={() => input.current?.focus()}
+      accessible={false}
+      focusable={false}
+      style={styles.wrap}
+    >
       <TextInput
         ref={input}
         value={value}

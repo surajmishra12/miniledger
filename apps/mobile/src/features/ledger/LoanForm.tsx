@@ -15,9 +15,10 @@ import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
+import { ControlPressable } from '@/components/ControlPressable';
 import { Button } from '@/components/Button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DateField } from '@/components/DateField';
@@ -89,12 +90,13 @@ function DirectionSwitch({
         const color = disabled ? 'textTertiary' : selected ? 'textPrimary' : 'textSecondary';
         const iconColor = disabled ? 'textTertiary' : selected ? tone : 'textSecondary';
         return (
-          <Pressable
+          <ControlPressable
             key={option.value}
             accessibilityRole="radio"
             accessibilityLabel={option.label}
             accessibilityState={{ selected, disabled }}
             disabled={disabled}
+            feedbackColor={colors.brandSubtle}
             onPress={() => {
               if (!selected) haptics.selection();
               onChange(option.value);
@@ -113,7 +115,7 @@ function DirectionSwitch({
             <AppText variant="button" color={color}>
               {option.label}
             </AppText>
-          </Pressable>
+          </ControlPressable>
         );
       })}
     </View>
@@ -399,11 +401,12 @@ export function LoanForm(props: Props) {
         }}
       />
 
-      <Pressable
+      <ControlPressable
         accessibilityRole="button"
         accessibilityState={{ expanded: moreOpen }}
         onPress={() => setMoreOpen(!moreOpen)}
         style={styles.more}
+        feedbackColor={colors.brandSubtle}
       >
         <AppText variant="button" color="brandPrimary">
           More details
@@ -413,7 +416,7 @@ export function LoanForm(props: Props) {
         ) : (
           <ChevronDown size={20} color={colors.brandPrimary} />
         )}
-      </Pressable>
+      </ControlPressable>
 
       {moreOpen ? (
         <View style={styles.section}>
@@ -497,6 +500,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'transparent',
   },
-  more: { flexDirection: 'row', alignItems: 'center', gap: space.s1, minHeight: 48 },
+  more: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: space.s1,
+    minHeight: 48,
+    paddingHorizontal: space.s2,
+    borderRadius: radius.full,
+  },
   note: { minHeight: 96, textAlignVertical: 'top' },
 });

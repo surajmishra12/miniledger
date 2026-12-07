@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Keyboard, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -27,6 +27,7 @@ import { durations, pressScale, spring } from '@/theme/motion';
 import { useTheme } from '@/theme/theme-provider';
 
 import { AppText } from './AppText';
+import { ControlPressable } from './ControlPressable';
 
 const ICONS: Record<string, LucideIcon> = {
   index: House,
@@ -60,7 +61,7 @@ function AddButton() {
   const icon = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.get()}deg` }] }));
 
   return (
-    <Pressable
+    <ControlPressable
       accessibilityRole="button"
       accessibilityLabel={sheet.visible ? 'Close' : 'Add'}
       onPress={() => (sheet.visible ? sheet.close() : sheet.open())}
@@ -71,21 +72,38 @@ function AddButton() {
         if (!reduceMotion) scale.set(withTiming(1, { duration: durations.pressOut }));
       }}
       style={styles.slot}
+      focusColor={false}
     >
-      <Animated.View style={[styles.add, { backgroundColor: colors.brandPrimary }, circle]}>
-        <Animated.View style={icon}>
-          <Plus size={24} color={colors.onBrand} strokeWidth={2.25} />
-        </Animated.View>
-      </Animated.View>
-      <AppText
-        variant="overline"
-        color="textSecondary"
-        maxFontSizeMultiplier={1.25}
-        style={styles.addLabel}
-      >
-        Add
-      </AppText>
-    </Pressable>
+      {({ highlighted, focused }) => (
+        <>
+          <Animated.View
+            style={[
+              styles.add,
+              { backgroundColor: highlighted ? colors.brandPressed : colors.brandPrimary },
+              focused && {
+                outlineWidth: 2,
+                outlineStyle: 'solid',
+                outlineOffset: -3,
+                outlineColor: colors.onBrand,
+              },
+              circle,
+            ]}
+          >
+            <Animated.View style={icon}>
+              <Plus size={24} color={colors.onBrand} strokeWidth={2.25} />
+            </Animated.View>
+          </Animated.View>
+          <AppText
+            variant="overline"
+            color="textSecondary"
+            maxFontSizeMultiplier={1.25}
+            style={styles.addLabel}
+          >
+            Add
+          </AppText>
+        </>
+      )}
+    </ControlPressable>
   );
 }
 
@@ -145,7 +163,12 @@ export function BottomTabBar({
         {ready && focusedName !== 'add' ? (
           <Animated.View
             pointerEvents="none"
-            style={[styles.pill, { backgroundColor: colors.brandSubtle, width: pillWidth }, pill]}
+            style={[
+              styles.pillShape,
+              styles.pill,
+              { backgroundColor: colors.brandSubtle, width: pillWidth },
+              pill,
+            ]}
           />
         ) : null}
         <View role="tablist" style={styles.row}>
@@ -157,7 +180,7 @@ export function BottomTabBar({
             const Icon = ICONS[route.name] ?? House;
             const color = focused ? colors.brandPrimary : colors.textSecondary;
             return (
-              <Pressable
+              <ControlPressable
                 key={route.key}
                 role="tab"
                 accessibilityRole="tab"
@@ -175,15 +198,25 @@ export function BottomTabBar({
                   }
                 }}
                 onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
-                style={styles.slot}
+                style={[styles.slot, styles.destination]}
+                focusColor={false}
               >
-                {({ pressed }) => (
+                {({ pressed, hovered, focused: hasFocus }) => (
                   <>
                     <View
                       style={[
+                        styles.pillShape,
                         styles.iconBox,
                         { width: pillWidth || PILL_WIDTH },
-                        pressed && { backgroundColor: ripple },
+                        (pressed || hovered) && {
+                          backgroundColor: focused ? ripple : colors.brandSubtle,
+                        },
+                        hasFocus && {
+                          outlineWidth: 2,
+                          outlineOffset: -2,
+                          outlineStyle: 'solid',
+                          outlineColor: colors.focusRing,
+                        },
                       ]}
                     >
                       <Icon size={22} color={color} strokeWidth={focused ? 2.1 : 1.75} />
@@ -202,7 +235,7 @@ export function BottomTabBar({
                     </AppText>
                   </>
                 )}
-              </Pressable>
+              </ControlPressable>
             );
           })}
         </View>
@@ -216,10 +249,9 @@ const styles = StyleSheet.create({
   bar: { height: BAR_HEIGHT, width: '100%', maxWidth: 600, alignSelf: 'center' },
   row: { flexDirection: 'row', height: BAR_HEIGHT },
   slot: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  destination: { paddingTop: (BAR_HEIGHT - PILL_HEIGHT - 21) / 2, justifyContent: 'flex-start' },
+  pillShape: { height: PILL_HEIGHT, borderRadius: PILL_HEIGHT / 2 },
   iconBox: {
-    width: PILL_WIDTH,
-    height: PILL_HEIGHT,
-    borderRadius: PILL_HEIGHT / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -227,9 +259,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: (BAR_HEIGHT - PILL_HEIGHT - 21) / 2,
     left: 0,
-    width: PILL_WIDTH,
-    height: PILL_HEIGHT,
-    borderRadius: PILL_HEIGHT / 2,
   },
   label: { width: '100%', letterSpacing: 0.2 },
   add: {

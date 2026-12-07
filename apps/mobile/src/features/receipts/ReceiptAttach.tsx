@@ -6,10 +6,11 @@ import type { File } from 'expo-file-system';
 import { Image } from 'expo-image';
 import { Camera, ImageIcon, Receipt, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { ActionSheet, type SheetAction } from '@/components/ActionSheet';
 import { AppText } from '@/components/AppText';
+import { ControlPressable } from '@/components/ControlPressable';
 import { Button } from '@/components/Button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { InlineNotice } from '@/components/InlineNotice';
@@ -88,11 +89,12 @@ export function ReceiptAttach({ uri, version, onPicked, onRemove, onOpen }: Prop
       </AppText>
       {uri ? (
         <View style={[styles.preview, { borderColor: colors.outline }]}>
-          <Pressable
+          <ControlPressable
             accessibilityRole="imagebutton"
             accessibilityLabel="Receipt photo. Opens full screen"
             disabled={!onOpen}
             onPress={onOpen}
+            style={({ highlighted }) => [styles.thumb, highlighted && { opacity: 0.78 }]}
           >
             <Image
               key={version}
@@ -102,7 +104,7 @@ export function ReceiptAttach({ uri, version, onPicked, onRemove, onOpen }: Prop
               style={[styles.thumb, { backgroundColor: colors.surfaceMuted }]}
               accessibilityIgnoresInvertColors
             />
-          </Pressable>
+          </ControlPressable>
           <View style={styles.previewText}>
             <AppText variant="secondary" color="textSecondary">
               {RECEIPT_COPY.localOnly}

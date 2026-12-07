@@ -1,5 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
+
+import { ControlPressable } from './ControlPressable';
 
 import { useTheme } from '@/theme/theme-provider';
 import { MIN_TOUCH_TARGET, radius, type ColorTokens } from '@/theme/tokens';
@@ -14,24 +16,20 @@ type Props = {
 
 /** Icon-only button with a 48dp target and an accessibility label (design.md §10.1). */
 export function IconButton({ icon: Icon, label, onPress, color = 'textPrimary', disabled }: Props) {
-  const { colors, ripple } = useTheme();
+  const { colors } = useTheme();
   return (
-    <Pressable
+    <ControlPressable
       accessibilityRole="button"
       accessibilityLabel={label}
       disabled={disabled}
       accessibilityState={{ disabled }}
-      android_ripple={{ color: ripple, borderless: true, radius: MIN_TOUCH_TARGET / 2 }}
+      feedbackColor={colors.brandSubtle}
       hitSlop={4}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.base,
-        pressed && { backgroundColor: colors.surfaceMuted },
-        disabled && { opacity: 0.5 },
-      ]}
+      style={[styles.base, disabled && { opacity: 0.5 }]}
     >
       <Icon size={24} color={colors[color]} strokeWidth={1.75} />
-    </Pressable>
+    </ControlPressable>
   );
 }
 

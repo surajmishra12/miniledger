@@ -31,7 +31,6 @@ import { InlineNotice } from '@/components/InlineNotice';
 import { LoanRow } from '@/components/LoanRow';
 import { RadioRow } from '@/components/RadioRow';
 import { SearchField } from '@/components/SearchField';
-import { SectionHeader } from '@/components/SectionHeader';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { SkeletonList } from '@/components/Skeleton';
 import { Header } from '@/components/Header';
@@ -47,7 +46,7 @@ import {
 } from '@/features/ledger/sections';
 import { useDebounced } from '@/lib/hooks';
 import { useTheme } from '@/theme/theme-provider';
-import { space, type ColorTokens } from '@/theme/tokens';
+import { radius, space, type ColorTokens } from '@/theme/tokens';
 
 type Direction = 'ALL' | 'LENT' | 'BORROWED';
 type Status = 'all' | 'outstanding' | 'overdue' | 'repaid';
@@ -177,7 +176,11 @@ function LoansScreen({
         />
       </View>
       {activeCount ? (
-        <AppText variant="secondary" color="textSecondary">
+        <AppText
+          variant="secondary"
+          color="textSecondary"
+          style={[styles.filterSummary, { backgroundColor: colors.surfaceMuted }]}
+        >
           {[filtersLabel, sort !== 'attention' ? `Sorted by ${sortLabel?.toLowerCase()}` : null]
             .filter(Boolean)
             .join(' · ')}
@@ -214,16 +217,27 @@ function LoansScreen({
     />
   );
 
-  const renderItem = ({ item }: { item: ListItem<LoanDto> }) => {
-    switch (item.kind) {
-      case 'section': {
-        const s = SECTIONS[item.section];
-        return <SectionHeader variant="overline" title={s.title} icon={s.icon} color={s.color} />;
+  const renderItem = useCallback(
+    ({ item }: { item: ListItem<LoanDto> }) => {
+      switch (item.kind) {
+        case 'section': {
+          const s = SECTIONS[item.section];
+          const Icon = s.icon;
+          return (
+            <View style={styles.groupHeader}>
+              {Icon ? <Icon size={16} color={colors[s.color]} strokeWidth={2} /> : null}
+              <AppText variant="rowTitle" color={s.color} accessibilityRole="header">
+                {s.title}
+              </AppText>
+            </View>
+          );
+        }
+        case 'loan':
+          return <LoanRow loan={item.loan} onPress={openLoan} compact separated={!item.last} />;
       }
-      case 'loan':
-        return <LoanRow loan={item.loan} onPress={openLoan} compact separated={!item.last} />;
-    }
-  };
+    },
+    [colors, openLoan],
+  );
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.canvas }]}>
@@ -403,6 +417,20 @@ const styles = StyleSheet.create({
     paddingBottom: space.s3,
     paddingHorizontal: space.s5,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  groupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s2,
+    minHeight: 44,
+    paddingHorizontal: space.s3,
+    paddingTop: space.s2,
+  },
+  filterSummary: {
+    alignSelf: 'flex-start',
+    borderRadius: radius.sm,
+    paddingVertical: space.s1,
+    paddingHorizontal: space.s2,
   },
   filterGroup: { gap: space.s2 },
   filterActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s2 },
