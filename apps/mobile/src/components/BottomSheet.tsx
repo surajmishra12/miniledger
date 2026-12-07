@@ -204,7 +204,7 @@ export function SheetSurface({
             style={[styles.body, step && styles.hidden]}
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
+            keyboardDismissMode="none"
           >
             {children}
           </ScrollView>
@@ -219,6 +219,7 @@ export function SheetSurface({
               style={styles.body}
               contentContainerStyle={styles.content}
               keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="none"
             >
               {step.body}
             </ScrollView>

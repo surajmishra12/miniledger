@@ -1,7 +1,6 @@
 import { formatPaise, type LoanDto } from '@miniledger/shared';
 import { useMutation } from '@tanstack/react-query';
-import { useIsFocused, useRouter, useScrollToTop } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { useRouter, useScrollToTop } from 'expo-router';
 import { CheckCheck, ChevronRight, CircleAlert, ClipboardList, Plus } from 'lucide-react-native';
 import { useCallback, useRef, type ComponentRef } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -25,20 +24,10 @@ import { synchronizeLedger } from '@/features/ledger/local-store';
 import { useOpenLoans } from '@/features/ledger/navigation';
 import { errorCopy } from '@/lib/error-copy';
 import { plural } from '@/lib/format';
-import { LightThemeSurface, useTheme } from '@/theme/theme-provider';
+import { useTheme } from '@/theme/theme-provider';
 import { radius, space } from '@/theme/tokens';
 
 export default function HomeScreen() {
-  const focused = useIsFocused();
-  return (
-    <LightThemeSurface>
-      {focused ? <StatusBar style="dark" /> : null}
-      <HomeContent />
-    </LightThemeSurface>
-  );
-}
-
-function HomeContent() {
   const router = useRouter();
   const openLoans = useOpenLoans();
   const { colors } = useTheme();

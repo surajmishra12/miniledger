@@ -143,21 +143,3 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 export function useTheme(): ThemeValue {
   return useContext(ThemeContext);
 }
-
-/** Applies the light palette to a surface without changing the saved appearance preference. */
-export function LightThemeSurface({ children }: { children: ReactNode }) {
-  const theme = useTheme();
-  const value = useMemo<ThemeValue>(
-    () =>
-      theme.scheme === 'light'
-        ? theme
-        : {
-            ...theme,
-            ...lightTheme,
-            ripple: `${lightTheme.colors.textPrimary}14`,
-            shadow: (level) => (level ? { boxShadow: shadowRecipes[level] } : NO_SHADOW),
-          },
-    [theme],
-  );
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
-}

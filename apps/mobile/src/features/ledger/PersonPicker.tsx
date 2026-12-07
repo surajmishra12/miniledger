@@ -133,7 +133,7 @@ export function PersonPicker({ allowNew, onPick }: PickerProps) {
         keyExtractor={(p) => p.id}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.list}
-        keyboardDismissMode="on-drag"
+        keyboardDismissMode="none"
         ListEmptyComponent={
           people.isPending ? (
             <SkeletonList rows={3} />

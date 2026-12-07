@@ -30,7 +30,7 @@ function Balance({
       accessibilityRole="button"
       accessibilityLabel={breakdown ? `${label}, ${amount}, ${breakdown}` : `${label}, ${amount}`}
       accessibilityHint="Shows matching loans"
-      feedbackColor={colors.brandPressed}
+      feedbackColor={`${colors.onHero}14`}
       focusColor={colors.onHeroMuted}
       style={styles.balance}
       onPress={onPress}
