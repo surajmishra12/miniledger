@@ -1,6 +1,5 @@
 /**
- * S14 Add sheet: decide the direction first, then open the loan form with the person picker
- * already open (design.md S14, S06). Opened from the bottom-bar Add button and empty states.
+ * Choose a direction or tracker, then present the matching form sheet.
  */
 import { useRouter } from 'expo-router';
 import {
@@ -10,7 +9,15 @@ import {
   ListChecks,
   type LucideIcon,
 } from 'lucide-react-native';
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
@@ -74,6 +81,7 @@ export function AddSheetProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [visible, setVisible] = useState(false);
   const [loansOnly, setLoansOnly] = useState(false);
+  const nextForm = useRef<'LENT' | 'BORROWED' | 'tracker' | null>(null);
   const open = useCallback(() => {
     haptics.impact();
     setLoansOnly(false);
@@ -90,9 +98,10 @@ export function AddSheetProvider({ children }: { children: ReactNode }) {
     [visible, open, openLoan, close],
   );
 
-  const choose = (direction: 'LENT' | 'BORROWED') => {
-    setVisible(false);
-    router.push({ pathname: '/loans/new', params: { direction, pick: '1' } });
+  const choose = (form: 'LENT' | 'BORROWED' | 'tracker') => {
+    if (nextForm.current) return;
+    nextForm.current = form;
+    close();
   };
 
   return (
@@ -102,6 +111,12 @@ export function AddSheetProvider({ children }: { children: ReactNode }) {
         visible={visible}
         title={loansOnly ? 'Add a loan' : 'Add to your ledger'}
         onClose={close}
+        onClosed={() => {
+          const form = nextForm.current;
+          nextForm.current = null;
+          if (form === 'tracker') router.push('/trackers/new');
+          else if (form) router.push({ pathname: '/loans/new', params: { direction: form } });
+        }}
       >
         <View style={styles.group}>
           <Option
@@ -124,10 +139,7 @@ export function AddSheetProvider({ children }: { children: ReactNode }) {
               tone="neutral"
               title="New tracker"
               body="Track installments toward a total"
-              onPress={() => {
-                close();
-                router.push('/trackers/new');
-              }}
+              onPress={() => choose('tracker')}
             />
           ) : null}
         </View>

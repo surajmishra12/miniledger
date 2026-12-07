@@ -1,8 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { Header } from '@/components/Header';
+import { FormSheet } from '@/components/FormSheet';
 import { InlineNotice } from '@/components/InlineNotice';
-import { Screen } from '@/components/Screen';
 import { SkeletonList } from '@/components/Skeleton';
 import { TrackerForm } from '@/features/trackers/TrackerForm';
 import { useTracker } from '@/features/trackers/api';
@@ -13,13 +12,17 @@ export default function EditTrackerScreen() {
   const tracker = useTracker(id);
   if (tracker.data) return <TrackerForm tracker={tracker.data} />;
   return (
-    <Screen>
-      <Header back title="Edit tracker" />
+    <FormSheet title="Edit tracker">
       {tracker.isPending ? (
         <SkeletonList rows={3} />
       ) : (
-        <InlineNotice message={errorCopy(tracker.error)} />
+        <InlineNotice
+          tone="danger"
+          message={errorCopy(tracker.error)}
+          actionLabel="Retry"
+          onAction={() => void tracker.refetch()}
+        />
       )}
-    </Screen>
+    </FormSheet>
   );
 }

@@ -5,8 +5,8 @@ import { formatPaise, type RepaymentDto } from '@miniledger/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CheckCheck, ChevronRight, EllipsisVertical, Pencil, Trash2 } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -16,6 +16,7 @@ import Animated, {
 
 import { ActionSheet } from '@/components/ActionSheet';
 import { AppText } from '@/components/AppText';
+import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
@@ -25,7 +26,6 @@ import { InlineNotice } from '@/components/InlineNotice';
 import { Screen } from '@/components/Screen';
 import { SkeletonBlock } from '@/components/Skeleton';
 import { useSnackbar } from '@/components/Snackbar';
-import { Surface } from '@/components/Surface';
 import { useSession } from '@/features/auth/session';
 import { deleteLoan, deleteRepayment, settleLoan, useLoan } from '@/features/ledger/api';
 import { LoanFinancials } from '@/features/ledger/LoanFinancials';
@@ -57,11 +57,11 @@ type TimelineEntry =
 /** One step of the repayment timeline: dot and rail on the left, details on the right. */
 function TimelineItem({
   entry,
-  last,
+  moneyIn,
   onMenu,
 }: {
   entry: TimelineEntry;
-  last: boolean;
+  moneyIn: boolean;
   onMenu?: () => void;
 }) {
   const { colors } = useTheme();
@@ -69,7 +69,7 @@ function TimelineItem({
   const amount = created ? entry.amountPaise : entry.repayment.amountPaise;
   const date = created ? entry.date : entry.repayment.paidOn;
   return (
-    <View style={styles.step}>
+    <View style={[styles.step, { backgroundColor: colors.surface }]}>
       <View style={styles.rail}>
         <View
           style={[
@@ -79,19 +79,21 @@ function TimelineItem({
               : { borderColor: colors.successText, backgroundColor: colors.successSurface },
           ]}
         />
-        {last ? null : <View style={[styles.line, { backgroundColor: colors.outline }]} />}
+        {created ? null : <View style={[styles.line, { backgroundColor: colors.outline }]} />}
       </View>
       <View style={[styles.flex, styles.stepBody]}>
         <AppText
           variant="rowTitle"
           weight="700"
           tabular
-          color={created ? 'textSecondary' : 'textPrimary'}
+          color={created ? 'textSecondary' : moneyIn ? 'lentText' : 'textPrimary'}
         >
           {created ? `Loan created · ${formatPaise(amount)}` : formatPaise(amount)}
         </AppText>
         <AppText variant="secondary" color="textSecondary">
-          {formatDateLong(date)}
+          {created
+            ? formatDateLong(date)
+            : `${moneyIn ? 'Received' : 'Paid back'} · ${formatDateLong(date)}`}
         </AppText>
         {!created && entry.repayment.note ? (
           <AppText variant="secondary" color="textSecondary">
@@ -152,6 +154,18 @@ export default function LoanDetailScreen() {
   const snackbar = useSnackbar();
   const [dialog, setDialog] = useState<Dialog>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const moneyIn = loan.data?.direction === 'LENT';
+  const renderRepayment = useCallback(
+    ({ item }: { item: RepaymentDto }) => (
+      <TimelineItem
+        entry={{ kind: 'repayment', repayment: item }}
+        moneyIn={moneyIn}
+        onMenu={() => setDialog({ kind: 'repaymentMenu', repayment: item })}
+      />
+    ),
+    [moneyIn],
+  );
 
   // Celebrate only the transition from open to settled while this screen is showing.
   const outstandingNow = loan.data?.outstandingPaise;
@@ -240,9 +254,7 @@ export default function LoanDetailScreen() {
 
   return (
     <Screen
-      scroll
-      onRefresh={() => void loan.refetch()}
-      refreshing={loan.isRefetching}
+      contentStyle={styles.screen}
       footer={
         outstanding ? (
           <View style={styles.actions}>
@@ -251,7 +263,8 @@ export default function LoanDetailScreen() {
               onPress={() => router.push(`/loans/${data.id}/repayments/new`)}
             />
             <Button
-              variant="secondary"
+              variant="ghost"
+              compact
               label="Mark as repaid"
               onPress={() => setDialog({ kind: 'settle' })}
             />
@@ -271,76 +284,92 @@ export default function LoanDetailScreen() {
           />
         }
       />
-      <Pressable
-        accessibilityRole="link"
-        accessibilityHint="Opens this person's loans"
-        onPress={() => router.push(`/people/${data.person.id}`)}
-        style={({ pressed }) => [styles.person, pressed && { opacity: 0.7 }]}
-      >
-        <AppText variant="title" accessibilityRole="header" numberOfLines={2} style={styles.flex}>
-          {data.person.name}
-        </AppText>
-        <ChevronRight size={24} color={colors.textSecondary} strokeWidth={1.75} />
-      </Pressable>
+      <FlatList
+        data={data.repayments}
+        keyExtractor={(repayment) => repayment.id}
+        renderItem={renderRepayment}
+        contentContainerStyle={styles.list}
+        refreshControl={
+          <RefreshControl
+            refreshing={loan.isRefetching}
+            onRefresh={() => void loan.refetch()}
+            colors={[colors.brandPrimary]}
+            progressBackgroundColor={colors.surface}
+          />
+        }
+        ListHeaderComponent={
+          <View style={styles.detailHeader}>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityHint="Opens this person's loans"
+              onPress={() => router.push(`/people/${data.person.id}`)}
+              style={({ pressed }) => [styles.person, pressed && { opacity: 0.7 }]}
+            >
+              <AppText
+                variant="title"
+                accessibilityRole="header"
+                numberOfLines={2}
+                style={styles.flex}
+              >
+                {data.person.name}
+              </AppText>
+              <ChevronRight size={24} color={colors.textSecondary} strokeWidth={1.75} />
+            </Pressable>
 
-      <LoanFinancials
-        loan={data}
-        onRemind={lent && outstanding ? () => void shareReminder(loanReminder(data)) : undefined}
-      />
+            <LoanFinancials
+              loan={data}
+              onRemind={
+                lent && outstanding ? () => void shareReminder(loanReminder(data)) : undefined
+              }
+            />
 
-      {receiptFailed === '1' && !receipt.uri ? (
-        <InlineNotice tone="danger" message={RECEIPT_COPY.saveFailed} />
-      ) : null}
-      {error ? <InlineNotice tone="danger" message={error} /> : null}
+            {receiptFailed === '1' && !receipt.uri ? (
+              <InlineNotice tone="danger" message={RECEIPT_COPY.saveFailed} />
+            ) : null}
+            {error ? <InlineNotice tone="danger" message={error} /> : null}
 
-      {data.note ? (
-        <View style={styles.section}>
-          <AppText variant="secondary" color="textSecondary">
-            Note
-          </AppText>
-          <AppText>{data.note}</AppText>
-        </View>
-      ) : null}
+            {data.note ? (
+              <View style={styles.section}>
+                <AppText variant="secondary" color="textSecondary">
+                  Note
+                </AppText>
+                <AppText selectable>{data.note}</AppText>
+              </View>
+            ) : null}
 
-      <View style={styles.section}>
-        <AppText variant="section" accessibilityRole="header">
-          Repayment history
-        </AppText>
-        <Surface>
-          <View style={styles.timeline}>
+            <AppText variant="section" accessibilityRole="header">
+              Repayment history
+            </AppText>
             {data.repayments.length === 0 ? (
-              <AppText color="textSecondary" style={styles.noRepayments}>
+              <AppText variant="secondary" color="textSecondary">
                 No repayments recorded yet.
               </AppText>
             ) : null}
-            {data.repayments.map((repayment) => (
-              <TimelineItem
-                key={repayment.id}
-                entry={{ kind: 'repayment', repayment }}
-                last={false}
-                onMenu={() => setDialog({ kind: 'repaymentMenu', repayment })}
-              />
-            ))}
+          </View>
+        }
+        ListFooterComponent={
+          <>
             <TimelineItem
               entry={{ kind: 'created', date: data.loanDate, amountPaise: data.principalPaise }}
-              last
+              moneyIn={lent}
             />
-          </View>
-        </Surface>
-      </View>
-
-      <ReceiptAttach
-        uri={receipt.uri}
-        version={receipt.version}
-        onPicked={(file) => {
-          receipt.attach(file);
-          snackbar('Receipt saved on this device');
-        }}
-        onRemove={() => {
-          receipt.remove();
-          snackbar('Receipt removed');
-        }}
-        onOpen={() => router.push(`/loans/${data.id}/receipt`)}
+            <View style={styles.receipt}>
+              <ReceiptAttach
+                uri={receipt.uri}
+                version={receipt.version}
+                onPicked={(file) => {
+                  receipt.attach(file);
+                  snackbar('Receipt saved on this device');
+                }}
+                onRemove={() => {
+                  receipt.remove();
+                  snackbar('Receipt removed');
+                }}
+                onOpen={() => router.push(`/loans/${data.id}/receipt`)}
+              />
+            </View>
+          </>
+        }
       />
 
       <ActionSheet
@@ -385,19 +414,28 @@ export default function LoanDetailScreen() {
         }
       />
 
-      <ConfirmDialog
+      <BottomSheet
         visible={dialog?.kind === 'settle'}
-        title={`Record ${formatPaise(data.outstandingPaise)} as ${lent ? 'received' : 'paid back'}?`}
-        body={
-          lent
-            ? `This records that ${data.person.name} paid you the remaining balance today.`
-            : `This records that you paid ${data.person.name} the remaining balance today.`
+        title="Mark as repaid"
+        dismissDisabled={settle.isPending}
+        onClose={() => setDialog(null)}
+        footer={
+          <Button
+            label="Confirm full repayment"
+            loading={settle.isPending}
+            onPress={() => void run(() => settle.mutateAsync(), 'Marked as repaid')}
+          />
         }
-        confirmLabel="Mark as repaid"
-        loading={settle.isPending}
-        onCancel={() => setDialog(null)}
-        onConfirm={() => void run(() => settle.mutateAsync(), 'Marked as repaid')}
-      />
+      >
+        <AppText variant="cardAmount" color={lent ? 'lentText' : 'textPrimary'} tabular>
+          {formatPaise(data.outstandingPaise)}
+        </AppText>
+        <AppText color="textSecondary">
+          {lent
+            ? `Record the remaining balance received from ${data.person.name} today.`
+            : `Record the remaining balance paid back to ${data.person.name} today.`}
+        </AppText>
+      </BottomSheet>
       <ConfirmDialog
         visible={dialog?.kind === 'delete'}
         title="Delete this loan?"
@@ -430,8 +468,11 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   person: { flexDirection: 'row', alignItems: 'center', gap: space.s2, minHeight: 48 },
   section: { gap: space.s3 },
-  actions: { gap: space.s3 },
-  noRepayments: { paddingBottom: space.s4 },
+  screen: { gap: 0, paddingBottom: 0 },
+  list: { paddingBottom: space.s5 },
+  detailHeader: { paddingBottom: space.s3, gap: space.s4 },
+  actions: { gap: space.s1 },
+  receipt: { marginTop: space.s5 },
   settledCheck: {
     width: 36,
     height: 36,
@@ -446,8 +487,14 @@ const styles = StyleSheet.create({
     padding: space.s4,
     borderRadius: radius.lg,
   },
-  timeline: { paddingTop: space.s4, paddingBottom: space.s2, paddingLeft: space.s4 },
-  step: { flexDirection: 'row', gap: space.s3, paddingRight: space.s1 },
+  step: {
+    flexDirection: 'row',
+    gap: space.s3,
+    paddingLeft: space.s3,
+    paddingTop: space.s2,
+    paddingRight: space.s1,
+    minHeight: 64,
+  },
   rail: { width: 14, alignItems: 'center' },
   dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, marginTop: 5 },
   line: { width: 2, flex: 1, marginTop: 4, marginBottom: -1, borderRadius: 1 },

@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react-native';
 import {
   Animated,
   Easing,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   ScrollView,
@@ -19,29 +20,35 @@ import { radius, space } from '@/theme/tokens';
 import { AppText } from './AppText';
 import { IconButton } from './IconButton';
 
-type Props = {
-  visible: boolean;
+type SurfaceProps = {
   title?: string;
   onClose: () => void;
   children: ReactNode;
+  footer?: ReactNode;
+  scroll?: boolean;
+  dismissDisabled?: boolean;
 };
 
-/**
- * Raised sheet over a scrim: the sheet rises (280 ms) while the scrim fades in; it leaves faster
- * (200 ms) (design.md §8.1). Scrim tap and Android back close it. Light: S3 shadow; dark: hairline.
- */
-export function BottomSheet({ visible, title, onClose, children }: Props) {
-  const { colors, reduceMotion } = useTheme();
-  const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
-  const maxHeight = Math.max(0, height - insets.top - space.s3);
+type Props = SurfaceProps & { visible: boolean; onClosed?: () => void };
+
+export function BottomSheet({ visible, onClosed, ...surface }: Props) {
+  const { reduceMotion } = useTheme();
   const [mounted, setMounted] = useState(visible);
   const [progress] = useState(() => new Animated.Value(0));
+  const didOpen = useRef(visible);
+  const notifyClosed = useEffectEvent(() => onClosed?.());
 
   if (visible && !mounted) setMounted(true);
 
   useEffect(() => {
-    if (!mounted) return;
+    if (!mounted) {
+      if (didOpen.current) {
+        didOpen.current = false;
+        notifyClosed();
+      }
+      return;
+    }
+    didOpen.current = true;
     const transition = Animated.timing(progress, {
       toValue: visible ? 1 : 0,
       duration: reduceMotion ? 0 : visible ? durations.sheetIn : durations.sheetOut,
@@ -54,23 +61,49 @@ export function BottomSheet({ visible, title, onClose, children }: Props) {
     return () => transition.stop();
   }, [visible, mounted, progress, reduceMotion]);
 
-  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [maxHeight, 0] });
+  if (!mounted) return null;
 
   return (
     <Modal
-      visible={mounted}
       transparent
       animationType="none"
-      onRequestClose={onClose}
+      onRequestClose={() => {
+        if (!surface.dismissDisabled) surface.onClose();
+      }}
       statusBarTranslucent
       navigationBarTranslucent
+    >
+      <SheetSurface {...surface} progress={progress} />
+    </Modal>
+  );
+}
+
+/** Shared layout for native modals and transparent sheet routes. */
+export function SheetSurface({
+  title,
+  onClose,
+  children,
+  footer,
+  scroll = true,
+  dismissDisabled,
+  progress,
+}: SurfaceProps & { progress?: Animated.Value }) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const translateY = progress?.interpolate({ inputRange: [0, 1], outputRange: [height, 0] });
+
+  return (
+    <KeyboardAvoidingView
+      style={[styles.root, { paddingTop: insets.top + space.s3 }]}
+      behavior={process.env.EXPO_OS === 'android' ? 'height' : 'padding'}
     >
       <Animated.View style={[styles.fill, { opacity: progress }]}>
         <Pressable
           accessible={false}
           importantForAccessibility="no"
           style={[styles.fill, { backgroundColor: colors.scrim }]}
-          onPress={onClose}
+          onPress={dismissDisabled ? undefined : onClose}
         />
       </Animated.View>
       <Animated.View
@@ -79,9 +112,8 @@ export function BottomSheet({ visible, title, onClose, children }: Props) {
           styles.sheet,
           {
             backgroundColor: colors.surfaceRaised,
-            maxHeight,
             paddingBottom: insets.bottom,
-            transform: [{ translateY }],
+            transform: translateY ? [{ translateY }] : undefined,
           },
         ]}
       >
@@ -93,32 +125,39 @@ export function BottomSheet({ visible, title, onClose, children }: Props) {
           ) : (
             <View style={styles.title} />
           )}
-          <IconButton icon={X} label="Close sheet" onPress={onClose} />
+          <IconButton icon={X} label="Close sheet" disabled={dismissDisabled} onPress={onClose} />
         </View>
-        <ScrollView
-          style={styles.body}
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-        >
-          {children}
-        </ScrollView>
+        {scroll ? (
+          <ScrollView
+            style={styles.body}
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+          >
+            {children}
+          </ScrollView>
+        ) : (
+          <View style={styles.customBody}>{children}</View>
+        )}
+        {footer ? (
+          <View style={[styles.footer, { borderTopColor: colors.outline }]}>{footer}</View>
+        ) : null}
       </Animated.View>
-    </Modal>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { ...StyleSheet.absoluteFill },
+  root: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
+    flexShrink: 1,
+    width: '100%',
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
     alignSelf: 'center',
     maxWidth: 600,
-    marginHorizontal: 'auto',
+    overflow: 'hidden',
     paddingTop: space.s3,
   },
   header: {
@@ -129,11 +168,17 @@ const styles = StyleSheet.create({
     gap: space.s2,
   },
   title: { flex: 1 },
-  body: { flexGrow: 0 },
+  body: { flexGrow: 0, flexShrink: 1 },
+  customBody: { flexShrink: 1 },
   content: {
     paddingHorizontal: space.s5,
     paddingTop: space.s2,
     paddingBottom: space.s5,
     gap: space.s3,
+  },
+  footer: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: space.s5,
+    paddingVertical: space.s3,
   },
 });

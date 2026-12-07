@@ -163,7 +163,6 @@ export function BottomTabBar({
                 accessibilityRole="tab"
                 accessibilityLabel={label}
                 accessibilityState={{ selected: focused }}
-                android_ripple={{ color: ripple }}
                 onPress={() => {
                   const event = emitter.emit({
                     type: 'tabPress',
@@ -178,21 +177,31 @@ export function BottomTabBar({
                 onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
                 style={styles.slot}
               >
-                <View style={styles.iconBox}>
-                  <Icon size={22} color={color} strokeWidth={focused ? 2.1 : 1.75} />
-                </View>
-                <AppText
-                  variant="overline"
-                  weight={focused ? '700' : '600'}
-                  color={focused ? 'brandPrimary' : 'textSecondary'}
-                  style={styles.label}
-                  align="center"
-                  maxFontSizeMultiplier={1.25}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                >
-                  {label}
-                </AppText>
+                {({ pressed }) => (
+                  <>
+                    <View
+                      style={[
+                        styles.iconBox,
+                        { width: pillWidth || PILL_WIDTH },
+                        pressed && { backgroundColor: ripple },
+                      ]}
+                    >
+                      <Icon size={22} color={color} strokeWidth={focused ? 2.1 : 1.75} />
+                    </View>
+                    <AppText
+                      variant="overline"
+                      weight={focused ? '700' : '600'}
+                      color={focused ? 'brandPrimary' : 'textSecondary'}
+                      style={styles.label}
+                      align="center"
+                      maxFontSizeMultiplier={1.25}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                    >
+                      {label}
+                    </AppText>
+                  </>
+                )}
               </Pressable>
             );
           })}
@@ -210,6 +219,7 @@ const styles = StyleSheet.create({
   iconBox: {
     width: PILL_WIDTH,
     height: PILL_HEIGHT,
+    borderRadius: PILL_HEIGHT / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },

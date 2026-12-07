@@ -3,9 +3,8 @@ import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 
 import { EmptyState } from '@/components/EmptyState';
-import { Header } from '@/components/Header';
 import { InlineNotice } from '@/components/InlineNotice';
-import { Screen } from '@/components/Screen';
+import { FormSheet } from '@/components/FormSheet';
 import { SkeletonBlock } from '@/components/Skeleton';
 import { ApiError } from '@/lib/api-client';
 import { errorCopy } from '@/lib/error-copy';
@@ -27,12 +26,14 @@ function Snapshot({
   return children(snapshot);
 }
 
-/** Loads a loan for a pushed form; shows loading, missing and error states (design.md §9). */
+/** Loads a loan for a form sheet; shows loading, missing and error states (design.md §9). */
 export function LoanGate({
   id,
+  title,
   children,
 }: {
   id: string;
+  title: string;
   children: (loan: LoanDetailDto) => ReactNode;
 }) {
   const router = useRouter();
@@ -40,8 +41,7 @@ export function LoanGate({
   if (loan.isSuccess) return <Snapshot value={loan.data}>{children}</Snapshot>;
   const missing = loan.error instanceof ApiError && loan.error.code === 'NOT_FOUND';
   return (
-    <Screen>
-      <Header back />
+    <FormSheet title={title}>
       {loan.isPending ? (
         <SkeletonBlock height={260} />
       ) : missing ? (
@@ -58,6 +58,6 @@ export function LoanGate({
           onAction={() => void loan.refetch()}
         />
       )}
-    </Screen>
+    </FormSheet>
   );
 }

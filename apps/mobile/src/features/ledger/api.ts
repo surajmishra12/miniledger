@@ -108,10 +108,11 @@ export function useLoan(id: string) {
   );
 }
 
-export function usePeople(filters: { search?: string; archived?: boolean }) {
+export function usePeople(filters: { search?: string; archived?: boolean }, enabled = true) {
   return withSync(
     useQuery({
       queryKey: queryKeys.people(filters),
+      enabled,
       queryFn: async () => {
         const { people } = await readLedger();
         return {

@@ -1,5 +1,5 @@
 /**
- * S08 Record / edit repayment (design.md S08), presented full screen.
+ * Record or edit a repayment above the loan details.
  * The maximum is the remaining balance (plus this repayment's amount when editing).
  */
 import {
@@ -12,7 +12,7 @@ import {
   type RepaymentDto,
 } from '@miniledger/shared';
 import { useMutation } from '@tanstack/react-query';
-import { usePreventRemove, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -20,11 +20,10 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DateField } from '@/components/DateField';
-import { Header } from '@/components/Header';
 import { InlineNotice } from '@/components/InlineNotice';
 import { MoneyField } from '@/components/MoneyField';
 import { QuickChips } from '@/components/QuickChips';
-import { Screen } from '@/components/Screen';
+import { FormSheet, useSheetDraft } from '@/components/FormSheet';
 import { useSnackbar } from '@/components/Snackbar';
 import { TextField } from '@/components/TextField';
 import { ApiError } from '@/lib/api-client';
@@ -60,16 +59,11 @@ export function RepaymentForm({ loan, repayment }: Props) {
   const [originalStamp] = useState(repayment?.updatedAt);
   const [errors, setErrors] = useState<Errors>({});
   const [notice, setNotice] = useState<string | null>(null);
-  const [leave, setLeave] = useState<null | (() => void)>(null);
-  const [saved, setSaved] = useState(false);
   const [conflict, setConflict] = useState(false);
   // One client ID per form: retries of this create reuse it (architecture.md §5.1).
   const [repaymentId] = useState(() => repayment?.id ?? newId());
 
   const dirty = amount !== initial.amount || paidOn !== initial.paidOn || note !== initial.note;
-  const disablePrevention = usePreventRemove(dirty && !saved, ({ repeat }) =>
-    setLeave(() => repeat),
-  );
 
   const mutation = useMutation({
     mutationFn: () => {
@@ -85,6 +79,8 @@ export function RepaymentForm({ loan, repayment }: Props) {
     },
   });
 
+  const { allowLeave, discardDialog } = useSheetDraft(dirty, mutation.isPending);
+
   const validate = (): Errors => {
     const next: Errors = {};
     const parsed = amountSchema.safeParse(amount);
@@ -96,8 +92,7 @@ export function RepaymentForm({ loan, repayment }: Props) {
   };
 
   const close = async (message = 'Repayment saved') => {
-    setSaved(true);
-    disablePrevention();
+    allowLeave();
     haptics.success();
     await invalidateLedger(loan.id, loan.person.id);
     router.back();
@@ -113,8 +108,7 @@ export function RepaymentForm({ loan, repayment }: Props) {
       return;
     }
     if (editing && !dirty) {
-      setSaved(true);
-      disablePrevention();
+      allowLeave();
       router.back();
       return;
     }
@@ -137,8 +131,9 @@ export function RepaymentForm({ loan, repayment }: Props) {
   };
 
   return (
-    <Screen
-      scroll
+    <FormSheet
+      title={editing ? 'Edit repayment' : lent ? 'Record money received' : 'Record money paid back'}
+      dismissDisabled={mutation.isPending}
       footer={
         <Button
           label="Save repayment"
@@ -148,18 +143,11 @@ export function RepaymentForm({ loan, repayment }: Props) {
         />
       }
     >
-      <Header
-        back
-        title={
-          editing ? 'Edit repayment' : lent ? 'Record money received' : 'Record money paid back'
-        }
-        large
-      />
       <View style={styles.context}>
         <AppText variant="rowTitle">
           {lent ? `From ${loan.person.name}` : `To ${loan.person.name}`}
         </AppText>
-        <AppText color="textSecondary" tabular>
+        <AppText color={lent ? 'lentText' : 'textSecondary'} tabular>
           {editing
             ? `Up to ${formatPaise(maxPaise)} (remaining ${formatPaise(loan.outstandingPaise)} + this repayment)`
             : `Remaining ${formatPaise(loan.outstandingPaise)}`}
@@ -241,20 +229,8 @@ export function RepaymentForm({ loan, repayment }: Props) {
         onCancel={() => void close('Repayment saved')}
         onConfirm={() => void close('Repayment saved')}
       />
-      <ConfirmDialog
-        visible={leave !== null}
-        title="Discard changes?"
-        confirmLabel="Discard"
-        cancelLabel="Keep editing"
-        destructive
-        onCancel={() => setLeave(null)}
-        onConfirm={() => {
-          const repeat = leave;
-          setLeave(null);
-          repeat?.();
-        }}
-      />
-    </Screen>
+      {discardDialog}
+    </FormSheet>
   );
 }
 

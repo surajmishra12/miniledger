@@ -46,7 +46,7 @@ import { radius, space } from '@/theme/tokens';
 
 type Dialog = 'menu' | 'rename' | 'archive' | 'delete' | null;
 
-/** Two-column statement, never netted (design.md S10 v2): direction on small arrows, amounts in ink. */
+/** Keep incoming and outgoing balances distinct on the person's statement. */
 function Statement({
   owesYou,
   youOwe,
@@ -85,7 +85,7 @@ function Statement({
         <AnimatedAmount
           paise={paise}
           variant="cardAmount"
-          color={zero ? 'textTertiary' : 'textPrimary'}
+          color={zero ? 'textTertiary' : lent ? 'lentText' : 'textPrimary'}
           numberOfLines={1}
           adjustsFontSizeToFit
         />

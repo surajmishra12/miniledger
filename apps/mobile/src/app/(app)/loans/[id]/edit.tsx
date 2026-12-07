@@ -7,7 +7,7 @@ import { LoanGate } from '@/features/ledger/LoanGate';
 export default function EditLoanScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   return (
-    <LoanGate id={id}>
+    <LoanGate id={id} title="Edit loan">
       {(loan) => (
         <LoanForm mode="edit" loan={{ ...loan, repaymentCount: loan.repayments.length }} />
       )}

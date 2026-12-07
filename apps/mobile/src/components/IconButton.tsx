@@ -9,19 +9,26 @@ type Props = {
   label: string;
   onPress: () => void;
   color?: keyof ColorTokens;
+  disabled?: boolean;
 };
 
 /** Icon-only button with a 48dp target and an accessibility label (design.md §10.1). */
-export function IconButton({ icon: Icon, label, onPress, color = 'textPrimary' }: Props) {
+export function IconButton({ icon: Icon, label, onPress, color = 'textPrimary', disabled }: Props) {
   const { colors, ripple } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      disabled={disabled}
+      accessibilityState={{ disabled }}
       android_ripple={{ color: ripple, borderless: true, radius: MIN_TOUCH_TARGET / 2 }}
       hitSlop={4}
       onPress={onPress}
-      style={({ pressed }) => [styles.base, pressed && { backgroundColor: colors.surfaceMuted }]}
+      style={({ pressed }) => [
+        styles.base,
+        pressed && { backgroundColor: colors.surfaceMuted },
+        disabled && { opacity: 0.5 },
+      ]}
     >
       <Icon size={24} color={colors[color]} strokeWidth={1.75} />
     </Pressable>

@@ -5,11 +5,10 @@ import { useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { DateField } from '@/components/DateField';
-import { Header } from '@/components/Header';
+import { FormSheet, useSheetDraft } from '@/components/FormSheet';
 import { AppText } from '@/components/AppText';
 import { InlineNotice } from '@/components/InlineNotice';
 import { MoneyField } from '@/components/MoneyField';
-import { Screen } from '@/components/Screen';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { TextField } from '@/components/TextField';
 import { errorCopy } from '@/lib/error-copy';
@@ -20,8 +19,9 @@ import { createTracker, updateTracker } from './api';
 
 export function TrackerForm({ tracker }: { tracker?: Tracker }) {
   const router = useRouter();
-  const [id] = useState(() => tracker?.id ?? newId());
-  const [version] = useState(tracker?.version);
+  const [initial] = useState(tracker);
+  const [id] = useState(() => initial?.id ?? newId());
+  const [version] = useState(initial?.version);
   const [name, setName] = useState(tracker?.name ?? '');
   const [amount, setAmount] = useState(tracker ? paiseToRupeesInput(tracker.totalPaise) : '');
   const [person, setPerson] = useState(tracker?.personName ?? '');
@@ -47,26 +47,35 @@ export function TrackerForm({ tracker }: { tracker?: Tracker }) {
       }
       if (version !== undefined) {
         await updateTracker(id, version, fields);
-        haptics.success();
-        router.back();
       } else {
         await createTracker({ id, ...fields });
-        haptics.success();
-        router.replace({ pathname: '/trackers/[id]', params: { id } });
       }
+      return true;
     },
   });
+  const dirty =
+    name !== (initial?.name ?? '') ||
+    amount !== (initial ? paiseToRupeesInput(initial.totalPaise) : '') ||
+    person !== (initial?.personName ?? '') ||
+    due !== (initial?.dueDate ?? null) ||
+    direction !== (initial?.direction ?? 'IN');
+  const { allowLeave, discardDialog } = useSheetDraft(dirty, save.isPending);
   const submit = async () => {
     setErrors({});
     try {
-      await save.mutateAsync();
+      if (!(await save.mutateAsync())) return;
+      allowLeave();
+      haptics.success();
+      if (initial) router.back();
+      else router.replace({ pathname: '/trackers/[id]', params: { id } });
     } catch (error) {
       setErrors({ form: errorCopy(error) });
     }
   };
   return (
-    <Screen
-      scroll
+    <FormSheet
+      title={tracker ? 'Edit tracker' : 'New tracker'}
+      dismissDisabled={save.isPending}
       footer={
         <Button
           label={tracker ? 'Save changes' : 'Create tracker'}
@@ -76,7 +85,6 @@ export function TrackerForm({ tracker }: { tracker?: Tracker }) {
         />
       }
     >
-      <Header back title={tracker ? 'Edit tracker' : 'New tracker'} />
       {errors.form ? <InlineNotice tone="danger" message={errors.form} /> : null}
       <TextField
         label="Tracker name"
@@ -114,6 +122,7 @@ export function TrackerForm({ tracker }: { tracker?: Tracker }) {
       {due ? (
         <Button label="Clear due date" variant="secondary" compact onPress={() => setDue(null)} />
       ) : null}
-    </Screen>
+      {discardDialog}
+    </FormSheet>
   );
 }

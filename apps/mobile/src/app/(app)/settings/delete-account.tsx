@@ -88,8 +88,8 @@ export default function DeleteAccountScreen() {
           Delete your account?
         </AppText>
         <AppText color="textSecondary">
-          This permanently deletes your people, loans and repayments from MiniLedger, and removes
-          receipt photos from this device. This can't be undone.
+          This permanently deletes your MiniLedger account, people, loans, trackers, and payment
+          history. It also removes receipt photos from this device. This can't be undone.
         </AppText>
       </View>
       {error ? <InlineNotice tone="danger" message={error} /> : null}

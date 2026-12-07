@@ -1,4 +1,5 @@
 import {
+  formatPaise,
   paiseToRupeesInput,
   trackerActivitySchema,
   trackerPayments,
@@ -7,14 +8,14 @@ import {
 } from '@miniledger/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { DateField } from '@/components/DateField';
-import { Header } from '@/components/Header';
+import { FormSheet, useSheetDraft } from '@/components/FormSheet';
+import { AppText } from '@/components/AppText';
 import { InlineNotice } from '@/components/InlineNotice';
 import { MoneyField } from '@/components/MoneyField';
-import { Screen } from '@/components/Screen';
 import { SkeletonList } from '@/components/Skeleton';
 import { TextField } from '@/components/TextField';
 import { recordActivity, useTracker } from '@/features/trackers/api';
@@ -40,14 +41,20 @@ function ActivityForm({
   paymentId: string;
 }) {
   const router = useRouter();
-  const payment = trackerPayments(tracker).get(paymentId);
+  const payment = useMemo(
+    () => (mode === 'payment' ? undefined : trackerPayments(tracker).get(paymentId)),
+    [mode, paymentId, tracker],
+  );
   const today = deviceToday();
   const [version] = useState(tracker.version);
-  const [amount, setAmount] = useState(
-    mode === 'correction' && payment ? paiseToRupeesInput(payment.amountPaise) : '',
-  );
-  const [date, setDate] = useState(mode === 'correction' && payment ? payment.paidOn : today);
-  const [note, setNote] = useState(mode === 'correction' ? (payment?.note ?? '') : '');
+  const [initial] = useState(() => ({
+    amount: mode === 'correction' && payment ? paiseToRupeesInput(payment.amountPaise) : '',
+    date: mode === 'correction' && payment ? payment.paidOn : today,
+    note: mode === 'correction' ? (payment?.note ?? '') : '',
+  }));
+  const [amount, setAmount] = useState(initial.amount);
+  const [date, setDate] = useState(initial.date);
+  const [note, setNote] = useState(initial.note);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const save = useMutation({
     mutationFn: async () => {
@@ -66,22 +73,35 @@ function ActivityForm({
         return;
       }
       await recordActivity(tracker.id, version, body);
-      haptics.success();
-      router.back();
+      return true;
     },
   });
+  const { allowLeave, discardDialog } = useSheetDraft(
+    amount !== initial.amount || date !== initial.date || note !== initial.note,
+    save.isPending,
+  );
   const submit = async () => {
     setErrors({});
     try {
-      await save.mutateAsync();
+      if (!(await save.mutateAsync())) return;
+      allowLeave();
+      haptics.success();
+      router.back();
     } catch (error) {
       setErrors({ form: errorCopy(error) });
     }
   };
   const available = !tracker.archivedAt && (mode === 'payment' || (payment && !payment.voided));
+  const title =
+    mode === 'payment'
+      ? tracker.direction === 'IN'
+        ? 'Record money received'
+        : 'Record money paid'
+      : titles[mode];
   return (
-    <Screen
-      scroll
+    <FormSheet
+      title={title}
+      dismissDisabled={save.isPending}
       footer={
         available ? (
           <Button
@@ -102,7 +122,12 @@ function ActivityForm({
         ) : null
       }
     >
-      <Header back title={titles[mode]} />
+      <AppText variant="rowTitle">{tracker.name}</AppText>
+      {available && mode === 'refund' && payment ? (
+        <AppText variant="secondary" color="textSecondary">
+          Available to refund {formatPaise(payment.amountPaise - payment.refundedPaise)}
+        </AppText>
+      ) : null}
       {errors.form ? <InlineNotice tone="danger" message={errors.form} /> : null}
       {!available ? (
         <InlineNotice message="This payment action is unavailable." />
@@ -140,7 +165,8 @@ function ActivityForm({
           error={errors.note}
         />
       ) : null}
-    </Screen>
+      {discardDialog}
+    </FormSheet>
   );
 }
 
@@ -155,13 +181,17 @@ export default function ActivityScreen() {
   if (query.data)
     return <ActivityForm tracker={query.data} mode={action} paymentId={paymentId ?? ''} />;
   return (
-    <Screen>
-      <Header back title={titles[action]} />
+    <FormSheet title={titles[action]}>
       {query.isPending ? (
         <SkeletonList rows={3} />
       ) : (
-        <InlineNotice message={errorCopy(query.error)} />
+        <InlineNotice
+          tone="danger"
+          message={errorCopy(query.error)}
+          actionLabel="Retry"
+          onAction={() => void query.refetch()}
+        />
       )}
-    </Screen>
+    </FormSheet>
   );
 }

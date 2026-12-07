@@ -1,5 +1,5 @@
 /**
- * S06 Add / Edit loan (design.md S06). One full-screen form for both modes.
+ * Add and edit a loan over the current ledger screen.
  * Create retries reuse the form's client ID; edits send only changed fields with `version`.
  */
 import {
@@ -12,7 +12,7 @@ import {
   type LoanDto,
 } from '@miniledger/shared';
 import { useMutation } from '@tanstack/react-query';
-import { usePreventRemove, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
@@ -21,11 +21,10 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DateField } from '@/components/DateField';
-import { Header } from '@/components/Header';
 import { InlineNotice } from '@/components/InlineNotice';
 import { QuickChips } from '@/components/QuickChips';
 import { MoneyField } from '@/components/MoneyField';
-import { Screen } from '@/components/Screen';
+import { FormSheet, useSheetDraft } from '@/components/FormSheet';
 import { useSnackbar } from '@/components/Snackbar';
 import { TextField, type TextInputRef } from '@/components/TextField';
 import { ApiError } from '@/lib/api-client';
@@ -50,7 +49,6 @@ type Props =
       /** Preset by the Add sheet (design.md S14). */
       initialDirection?: Direction;
       /** Open the person picker at once (from the Add sheet). */
-      pickPerson?: boolean;
       receiptSlot?: (loanId: string) => ReactNode;
       /** Runs after the server confirmed the create (e.g. moves a pending receipt into place). */
       onCreated?: (loan: LoanDto) => Promise<{ receiptFailed?: boolean } | void>;
@@ -181,8 +179,6 @@ export function LoanForm(props: Props) {
   const [errors, setErrors] = useState<Errors>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<null | { kind: 'changed' } | { kind: 'conflict' }>(null);
-  const [leave, setLeave] = useState<null | (() => void)>(null);
-  const [saved, setSaved] = useState(false);
   // One client ID per form: every retry of this create reuses it (architecture.md §5.1).
   const [loanId] = useState(() => editing?.id ?? newId());
   const amountRef = useRef<TextInputRef>(null);
@@ -190,19 +186,12 @@ export function LoanForm(props: Props) {
   const dirty =
     direction !== initial.direction ||
     person?.name !== initial.person?.name ||
+    (person?.kind === 'existing' &&
+      person.id !== (initial.person?.kind === 'existing' ? initial.person.id : undefined)) ||
     amount !== initial.amount ||
     dueDate !== initial.dueDate ||
     loanDate !== initial.loanDate ||
     note !== initial.note;
-
-  const disablePrevention = usePreventRemove(dirty && !saved, ({ repeat }) =>
-    setLeave(() => repeat),
-  );
-  /** Leaves the form without the discard prompt (after a save or an explicit choice). */
-  const allowLeave = () => {
-    setSaved(true);
-    disablePrevention();
-  };
 
   const validate = (): Errors => {
     const next: Errors = {};
@@ -243,6 +232,8 @@ export function LoanForm(props: Props) {
       return updateLoan(editing.id, { version: editing.version, ...changes });
     },
   });
+
+  const { allowLeave, discardDialog } = useSheetDraft(dirty, mutation.isPending);
 
   const finish = async (loan: LoanDto) => {
     allowLeave();
@@ -332,8 +323,9 @@ export function LoanForm(props: Props) {
   };
 
   return (
-    <Screen
-      scroll
+    <FormSheet
+      title={editing ? 'Edit loan' : 'Add a loan'}
+      dismissDisabled={mutation.isPending}
       footer={
         <Button
           label={editing ? 'Save changes' : 'Save loan'}
@@ -343,14 +335,6 @@ export function LoanForm(props: Props) {
         />
       }
     >
-      <Header
-        back
-        title={
-          editing ? 'Edit loan' : direction === 'LENT' ? 'Money you lent' : 'Money you borrowed'
-        }
-        large
-      />
-
       <View style={styles.section}>
         <DirectionSwitch value={direction} onChange={setDirection} disabled={directionLocked} />
         {directionLocked ? (
@@ -365,7 +349,6 @@ export function LoanForm(props: Props) {
         value={person}
         onChange={choosePerson}
         allowNew={!editing}
-        autoOpen={props.mode === 'create' && !!props.pickPerson && !initial.person}
         error={errors.person}
       />
 
@@ -469,19 +452,7 @@ export function LoanForm(props: Props) {
         />
       ) : null}
 
-      <ConfirmDialog
-        visible={leave !== null}
-        title="Discard changes?"
-        confirmLabel="Discard"
-        cancelLabel="Keep editing"
-        destructive
-        onCancel={() => setLeave(null)}
-        onConfirm={() => {
-          const repeat = leave;
-          setLeave(null);
-          repeat?.();
-        }}
-      />
+      {discardDialog}
       <ConfirmDialog
         visible={dialog?.kind === 'changed'}
         title="This loan was changed on another device."
@@ -508,7 +479,7 @@ export function LoanForm(props: Props) {
           router.replace(`/loans/${loanId}`);
         }}
       />
-    </Screen>
+    </FormSheet>
   );
 }
 

@@ -2,14 +2,14 @@
  * PersonPicker (design.md S06 item 3): search active people; the last row adds a new person.
  */
 import { normalizeText } from '@miniledger/shared';
-import { ChevronDown, Plus, X } from 'lucide-react-native';
-import { useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ChevronDown, Plus } from 'lucide-react-native';
+import { useRef, useState } from 'react';
+import { FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Avatar } from '@/components/Avatar';
-import { IconButton } from '@/components/IconButton';
+import { BottomSheet } from '@/components/BottomSheet';
+import { Tappable } from '@/components/Tappable';
 import { InlineNotice } from '@/components/InlineNotice';
 import { SkeletonList } from '@/components/Skeleton';
 import { Divider } from '@/components/Surface';
@@ -31,28 +31,22 @@ type Props = {
   /** Edit mode: only existing people (design.md S06). */
   allowNew?: boolean;
   error?: string | undefined;
-  /** Open the list immediately (form opened from the Add sheet, design.md S06). */
-  autoOpen?: boolean;
 };
 
-export function PersonPicker({
-  label,
-  value,
-  onChange,
-  allowNew = true,
-  error,
-  autoOpen = false,
-}: Props) {
-  const { colors, reduceMotion } = useTheme();
-  const [open, setOpen] = useState(autoOpen);
+export function PersonPicker({ label, value, onChange, allowNew = true, error }: Props) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const search = useDebounced(normalizeText(query));
-  const people = usePeople(search ? { search } : {});
+  const candidate = normalizeText(query);
+  const search = useDebounced(candidate);
+  const people = usePeople(search ? { search } : {}, open);
+  const pendingChoice = useRef<PersonChoice | null>(null);
 
   const choose = (choice: PersonChoice) => {
-    onChange(choice);
+    if (pendingChoice.current) return;
+    pendingChoice.current = choice;
+    Keyboard.dismiss();
     setOpen(false);
-    setQuery('');
   };
 
   return (
@@ -94,26 +88,40 @@ export function PersonPicker({
         </AppText>
       ) : null}
 
-      <Modal
+      <BottomSheet
         visible={open}
-        animationType={reduceMotion ? 'fade' : 'slide'}
-        onRequestClose={() => setOpen(false)}
+        title={label}
+        scroll={false}
+        onClose={() => setOpen(false)}
+        onClosed={() => {
+          const choice = pendingChoice.current;
+          pendingChoice.current = null;
+          setQuery('');
+          if (choice) onChange(choice);
+        }}
+        footer={
+          allowNew && candidate ? (
+            <Tappable
+              accessibilityRole="button"
+              onPress={() => choose({ kind: 'new', name: candidate })}
+              style={[styles.row, styles.addRow, { backgroundColor: colors.surface }]}
+            >
+              <Plus size={20} color={colors.brandPrimary} />
+              <AppText variant="rowTitle" style={styles.fill}>
+                Add “{candidate}” as new person
+              </AppText>
+            </Tappable>
+          ) : undefined
+        }
       >
-        <SafeAreaView style={[styles.fill, { backgroundColor: colors.canvas }]}>
-          <View style={styles.sheetHeader}>
-            <AppText variant="section" style={styles.fill} accessibilityRole="header">
-              {label}
-            </AppText>
-            <IconButton icon={X} label="Close" onPress={() => setOpen(false)} />
-          </View>
+        <View style={styles.pickerBody}>
           <View style={styles.search}>
             <TextField
-              label="Search or type a name"
+              label="Search people"
               value={query}
               onChangeText={setQuery}
-              autoFocus
               autoCapitalize="words"
-              placeholder="Rahul"
+              placeholder="Enter a name"
               maxLength={80}
             />
           </View>
@@ -131,53 +139,38 @@ export function PersonPicker({
             keyExtractor={(p) => p.id}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.list}
-            ListEmptyComponent={people.isPending ? <SkeletonList rows={3} /> : undefined}
-            ItemSeparatorComponent={() => <Divider />}
+            keyboardDismissMode="on-drag"
+            ListEmptyComponent={
+              people.isPending ? (
+                <SkeletonList rows={3} />
+              ) : people.isError ? undefined : (
+                <AppText variant="secondary" color="textSecondary" style={styles.hint}>
+                  {search ? 'No matching people.' : 'No active people yet.'}
+                </AppText>
+              )
+            }
+            ItemSeparatorComponent={PersonSeparator}
             renderItem={({ item }) => (
-              <Pressable
+              <Tappable
                 accessibilityRole="button"
                 onPress={() => choose({ kind: 'existing', id: item.id, name: item.name })}
-                style={({ pressed }) => [
-                  styles.row,
-                  { backgroundColor: pressed ? colors.surfaceMuted : colors.surface },
-                ]}
+                style={styles.row}
               >
                 <Avatar name={item.name} />
                 <AppText variant="rowTitle" style={styles.fill}>
                   {item.name}
                 </AppText>
-              </Pressable>
+              </Tappable>
             )}
-            ListFooterComponent={
-              allowNew && normalizeText(query) ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => choose({ kind: 'new', name: normalizeText(query) })}
-                  style={({ pressed }) => [
-                    styles.row,
-                    styles.addRow,
-                    {
-                      backgroundColor: pressed ? colors.brandSubtle : colors.surface,
-                      borderColor: colors.outline,
-                    },
-                  ]}
-                >
-                  <Plus size={22} color={colors.brandPrimary} strokeWidth={2} />
-                  <AppText variant="rowTitle" color="brandPrimary" style={styles.fill}>
-                    Add “{normalizeText(query)}” as new person
-                  </AppText>
-                </Pressable>
-              ) : !allowNew ? (
-                <AppText variant="secondary" color="textSecondary" style={styles.hint}>
-                  To use someone new, add them from People first.
-                </AppText>
-              ) : undefined
-            }
           />
-        </SafeAreaView>
-      </Modal>
+        </View>
+      </BottomSheet>
     </View>
   );
+}
+
+function PersonSeparator() {
+  return <Divider />;
 }
 
 const styles = StyleSheet.create({
@@ -191,15 +184,10 @@ const styles = StyleSheet.create({
     gap: space.s3,
     paddingHorizontal: space.s4,
   },
-  sheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: space.s5,
-    minHeight: 56,
-  },
+  pickerBody: { height: 420, flexShrink: 1, paddingTop: space.s2 },
   search: { paddingHorizontal: space.s5, paddingBottom: space.s3 },
   notice: { marginHorizontal: space.s5 },
-  list: { paddingHorizontal: space.s5, paddingBottom: space.s10 },
+  list: { paddingHorizontal: space.s5, paddingBottom: space.s3 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -207,6 +195,6 @@ const styles = StyleSheet.create({
     padding: space.s4,
     minHeight: 64,
   },
-  addRow: { marginTop: space.s3, borderRadius: radius.lg, borderWidth: 1 },
+  addRow: { borderRadius: radius.md, minHeight: 48, overflow: 'hidden' },
   hint: { padding: space.s4 },
 });

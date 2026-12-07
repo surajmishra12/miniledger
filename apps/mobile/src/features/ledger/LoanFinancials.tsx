@@ -16,28 +16,24 @@ import { radius, space } from '@/theme/tokens';
 const COUNTDOWN: Record<ReturnType<typeof dueStatus>['tone'], ChipKind> = {
   danger: 'danger',
   warning: 'warning',
-  success: 'settled',
+  success: 'success',
   neutral: 'due',
 };
 
-/**
- * S07 financial hierarchy (design.md S07 v2): chips, Remaining (largest, in ink), Original /
- * Received / share, a state-coloured progress bar and the due line. Colour lives on the chips,
- * the bar and the due line only. The bar and Remaining animate after each repayment.
- */
+/** Lead with the remaining balance, then show the original amount and repayment progress. */
 export function LoanFinancials({ loan, onRemind }: { loan: LoanDto; onRemind?: () => void }) {
   const { colors, reduceMotion } = useTheme();
   const lent = loan.direction === 'LENT';
   const status = dueStatus(loan);
   const repaid = loan.repaymentStatus === 'REPAID';
   const ratio = loan.principalPaise > 0 ? loan.repaidPaise / loan.principalPaise : 0;
-  const fill = repaid
-    ? colors.successText
+  const balanceColor = repaid
+    ? 'successText'
     : loan.isOverdue
-      ? colors.dangerText
+      ? 'dangerText'
       : lent
-        ? colors.lentText
-        : colors.borrowedText;
+        ? 'lentText'
+        : 'textPrimary';
 
   const progress = useSharedValue(ratio);
   useEffect(() => {
@@ -58,12 +54,13 @@ export function LoanFinancials({ loan, onRemind }: { loan: LoanDto; onRemind?: (
         </View>
         <View>
           <AppText variant="secondary" color="textSecondary">
-            {repaid ? 'Fully repaid' : lent ? 'Remaining to receive' : 'Remaining to pay back'}
+            {repaid ? 'Remaining balance' : lent ? 'Remaining to receive' : 'Remaining to pay back'}
           </AppText>
           <AnimatedAmount
-            paise={repaid ? loan.principalPaise : loan.outstandingPaise}
+            paise={loan.outstandingPaise}
             variant="hero"
-            color={repaid ? 'textSecondary' : 'textPrimary'}
+            color={balanceColor}
+            selectable
             numberOfLines={1}
             adjustsFontSizeToFit
           />
@@ -78,7 +75,7 @@ export function LoanFinancials({ loan, onRemind }: { loan: LoanDto; onRemind?: (
             <AppText variant="secondary" color="textSecondary">
               Original
             </AppText>
-            <AppText variant="rowTitle" tabular>
+            <AppText variant="rowTitle" tabular selectable>
               {formatPaise(loan.principalPaise)}
             </AppText>
           </View>
@@ -86,31 +83,39 @@ export function LoanFinancials({ loan, onRemind }: { loan: LoanDto; onRemind?: (
             <AppText variant="secondary" color="textSecondary">
               {lent ? 'Received' : 'Paid back'}
             </AppText>
-            <AnimatedAmount paise={loan.repaidPaise} variant="rowTitle" />
-          </View>
-          <View style={[styles.column, styles.share]}>
-            <AppText variant="secondary" color="textSecondary">
-              Repaid
-            </AppText>
-            <AppText variant="rowTitle" tabular>
-              {Math.floor(ratio * 100)}%
-            </AppText>
+            <AnimatedAmount
+              paise={loan.repaidPaise}
+              variant="rowTitle"
+              color={loan.repaidPaise > 0 && lent ? 'lentText' : 'textPrimary'}
+              selectable
+            />
           </View>
         </View>
 
-        <View
-          accessibilityRole="progressbar"
-          accessibilityLabel="Repaid"
-          accessibilityValue={{ min: 0, max: 100, now: Math.round(ratio * 100) }}
-          style={[styles.track, { backgroundColor: colors.surfaceMuted }]}
-        >
-          <Animated.View style={[styles.fill, { backgroundColor: fill }, bar]} />
+        <View style={styles.progressRow}>
+          <View
+            accessibilityRole="progressbar"
+            accessibilityLabel="Repaid"
+            accessibilityValue={{ min: 0, max: 100, now: Math.round(ratio * 100) }}
+            style={[styles.track, { backgroundColor: colors.surfaceMuted }]}
+          >
+            <Animated.View style={[styles.fill, { backgroundColor: colors.successText }, bar]} />
+          </View>
+          <AppText variant="secondary" color="textSecondary" tabular>
+            {Math.floor(ratio * 100)}% repaid
+          </AppText>
         </View>
 
         <View style={styles.dueRow}>
           <AppText
             variant="secondary"
-            color={loan.isOverdue ? 'dangerText' : 'textSecondary'}
+            color={
+              status.tone === 'danger'
+                ? 'dangerText'
+                : status.tone === 'warning'
+                  ? 'warningText'
+                  : 'textSecondary'
+            }
             style={styles.flex}
           >
             {repaid
@@ -134,9 +139,9 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', gap: space.s2, flexWrap: 'wrap' },
   columns: { flexDirection: 'row', gap: space.s4 },
   column: { flex: 1, gap: 2 },
-  share: { flex: 0, alignItems: 'flex-end' },
-  track: { height: 8, borderRadius: radius.full, overflow: 'hidden' },
-  fill: { height: 8, borderRadius: radius.full, transformOrigin: 'left center' },
+  progressRow: { flexDirection: 'row', gap: space.s3, alignItems: 'center' },
+  track: { flex: 1, height: 6, borderRadius: radius.full, overflow: 'hidden' },
+  fill: { height: 6, borderRadius: radius.full, transformOrigin: 'left center' },
   dueRow: { flexDirection: 'row', alignItems: 'center', gap: space.s2, minHeight: 32 },
   flex: { flex: 1 },
 });

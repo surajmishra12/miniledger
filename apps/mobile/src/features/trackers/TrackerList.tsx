@@ -2,6 +2,7 @@ import { formatPaise, trackerBalance } from '@miniledger/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { ArrowDownLeft, ArrowUpRight, ChevronRight, Plus } from 'lucide-react-native';
+import { useDeferredValue, useMemo } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
@@ -20,6 +21,7 @@ import { useTheme } from '@/theme/theme-provider';
 import { radius, space } from '@/theme/tokens';
 
 import { useTrackers } from './api';
+import { trackerPresentation } from './presentation';
 
 type Props = {
   search: string;
@@ -33,13 +35,17 @@ export function TrackerList({ search, onSearch, filter, onFilter }: Props) {
   const newTracker = () => router.push('/trackers/new');
   const { colors } = useTheme();
   const query = useTrackers();
-  const needle = search.trim().toLowerCase();
+  const needle = useDeferredValue(search.trim().toLowerCase());
   const today = deviceToday();
-  const rows = query.data?.filter(
-    (tracker) =>
-      Boolean(tracker.archivedAt) === (filter === 'archived') &&
-      (tracker.name.toLowerCase().includes(needle) ||
-        tracker.personName?.toLowerCase().includes(needle)),
+  const rows = useMemo(
+    () =>
+      query.data?.filter(
+        (tracker) =>
+          Boolean(tracker.archivedAt) === (filter === 'archived') &&
+          (tracker.name.toLowerCase().includes(needle) ||
+            tracker.personName?.toLowerCase().includes(needle)),
+      ),
+    [filter, needle, query.data],
   );
   const refresh = useMutation({
     mutationFn: async () => {
@@ -121,6 +127,7 @@ export function TrackerList({ search, onSearch, filter, onFilter }: Props) {
       renderItem={({ item }) => {
         const balance = trackerBalance(item, today);
         const moneyIn = item.direction === 'IN';
+        const appearance = trackerPresentation(item, balance, today);
         return (
           <Tappable
             accessibilityRole="button"
@@ -139,18 +146,18 @@ export function TrackerList({ search, onSearch, filter, onFilter }: Props) {
                   {item.personName}
                 </AppText>
               ) : null}
-              <AppText
-                variant="secondary"
-                color={
-                  balance.status === 'Overdue' && !item.archivedAt ? 'dangerText' : 'textSecondary'
-                }
-              >
-                {moneyIn ? 'Money in' : 'Money out'} ·{' '}
-                {item.archivedAt ? 'Archived' : balance.status}
+              <AppText variant="secondary" color={appearance.statusColor}>
+                {moneyIn ? 'Money in' : 'Money out'} · {appearance.status}
               </AppText>
             </View>
             <View style={styles.money}>
-              <AppText variant="rowTitle" weight="700" tabular align="right">
+              <AppText
+                variant="rowTitle"
+                weight="700"
+                color={appearance.amountColor}
+                tabular
+                align="right"
+              >
                 {formatPaise(balance.surplus || balance.remaining)}
               </AppText>
               <AppText variant="secondary" color="textSecondary" align="right">

@@ -1,4 +1,5 @@
 import { X, type LucideIcon } from 'lucide-react-native';
+import { useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/theme/theme-provider';
@@ -50,8 +51,18 @@ function Row({
 
 /** Overflow menu as a bottom sheet: one labelled row per action, then Cancel (design.md S11). */
 export function ActionSheet({ visible, title, actions, onClose }: Props) {
+  const pendingAction = useRef<(() => void) | null>(null);
   return (
-    <BottomSheet visible={visible} title={title} onClose={onClose}>
+    <BottomSheet
+      visible={visible}
+      title={title}
+      onClose={onClose}
+      onClosed={() => {
+        const next = pendingAction.current;
+        pendingAction.current = null;
+        next?.();
+      }}
+    >
       <View accessibilityRole="menu">
         {actions.map((action) => (
           <Row
@@ -60,8 +71,10 @@ export function ActionSheet({ visible, title, actions, onClose }: Props) {
             icon={action.icon}
             color={action.destructive ? 'dangerText' : 'textPrimary'}
             onPress={() => {
-              onClose();
-              action.onPress();
+              if (!pendingAction.current) {
+                pendingAction.current = action.onPress;
+                onClose();
+              }
             }}
           />
         ))}
