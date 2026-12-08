@@ -57,34 +57,20 @@ This document is the **single source of truth for MiniLedger's visual language a
 
 ### 1.2 Brand system
 
-- **Name:** `MiniLedger` with title case; no unnecessary tagline on transactional screens.
-- **Mark (approved):** the MiniLedger logo, a flat wallet-notebook: espresso frame and clasp, terracotta cover, cream pages and binder rings. Source artwork: `apps/mobile/assets/brand/mark.png` (mark only) and `logo.png` (mark + wordmark). Keep it flat; never add gradients, shadows, outlines or a second mark.
-- **Wordmark:** "Mini" in terracotta + "Ledger" in espresso, rounded geometric bold, as in `miniledger-logo.png`. In the app, use the artwork where the mark appears (S01, S02); where live text is needed, set `MiniLedger` in Plus Jakarta Sans Bold with "Mini" in `brandPrimary` and "Ledger" in `textPrimary` (cream-white in dark mode, so the wordmark always reads on black).
-- **Logo source colors** (brand artwork only, not UI tokens; sampled from the artwork):
-
-  | Name | Hex | Where |
-  |---|---|---|
-  | Espresso | `#4A2620` | Frame, clasp, "Ledger" |
-  | Terracotta | `#C65A3A` | Cover, "Mini" |
-  | Terracotta light | `#E07650` | Cover edge highlight |
-  | Cream | `#FBF3E6` | Pages, rings, clasp button |
-  | Parchment | `#F2D9BF` | Page shading |
-
-  UI tokens (§2) are tuned from these for contrast; for example `brandPrimary` is a deepened terracotta because white text on the logo terracotta falls below 4.5:1.
-- **App icon:** the mark on a **cream `#FDFBF7`** adaptive-icon background, with the mark inside the central 66dp safe zone so every launcher mask (circle, squircle, rounded square) keeps it whole. The mark must stay recognizable at 48dp.
-- **Brand asset files** (`apps/mobile/assets/brand/`; Expo generates every Android density from these):
+- **Name and wordmark.** Set `MiniLedger` in Plus Jakarta Sans Bold using the theme's primary text color.
+- **Mark.** The monochrome bound notebook has three rings, a ribbon bookmark and one ledger line. In the app, `BrandMark` places it on a theme-aware badge. The Home header uses a 34dp badge with a 20dp glyph.
+- **App icon.** The white mark sits on `#202023`. The adaptive foreground fits inside the central 66dp safe zone, and Android uses the same silhouette for themed icons.
+- **Brand assets** (`apps/mobile/assets/brand/`).
 
   | File | Spec | Used for |
   |---|---|---|
-  | `icon.png` | 512×512, full-bleed cream square | Legacy launcher icon and the Play Store listing icon |
-  | `adaptive-foreground.png` | 432×432 (108dp @ xxxhdpi), transparent, mark in the safe zone | Adaptive launcher icon foreground |
-  | `mark.png` | 1254×1254, transparent | Splash screen and in-app mark |
-  | `logo.png` | 1254×1254, opaque cream | README and documents only |
-  | `adaptive-monochrome.png` | *pending* — 432×432 single-color silhouette | Android 13+ themed icon |
-  | `mark-dark.png`, `logo-dark.png` | *pending* — frame and clasp lightened (≈ `#9A6656`), "Ledger" in `#F5F0EB` | Dark splash and dark-mode sign-in (Phase 5) |
+  | `ledger-icon.png` | 512×512 opaque PNG | Launcher fallback and Play Store listing |
+  | `ledger-adaptive.png` | 432×432 transparent PNG | Adaptive foreground and Android themed icon |
+  | `ledger-mark-light.png` | 320×320 dark mark on transparent | Light splash |
+  | `ledger-mark-dark.png` | 320×320 white mark on transparent | Dark splash and tintable in-app mark |
 
-- **Splash:** the mark (no wordmark), 120dp wide, centered on `canvas` (`#FAF7F2` light; `#0B0B0C` dark with `mark-dark.png`). No animation beyond the system fade.
-- **Imagery:** Product UI is largely iconographic and typographic. Never insert stock photos on dashboard, loans or people screens. The app must look complete with every optional illustration disabled. Light-mode SVGs use espresso strokes, cream fills and a small terracotta accent; dark-mode SVGs have transparent backgrounds, neutral gray strokes and a small ember accent.
+- **Splash.** Center the 88dp mark on `#F4F4F5` in light mode and `#0C0C0D` in dark mode.
+- **Public pages.** Use `web/bookmark.png` for the header badge and favicon.
 
 ### 1.3 Tone and microcopy
 
@@ -462,13 +448,13 @@ Each screen has a defined purpose, top-level hierarchy, actions, states and acce
 **Purpose:** A warm first impression that explains the app in three swipes, then gets out of the way.
 
 - Shown once per device to signed-out users, before Sign-in (`miniledger:welcomed` in local storage). Signed-in users never see it.
-- Top: `Skip` (pages 1–2). Brand block: the wallet mark (92dp) says hello once (cover opens, ₹ coin peeks), the large wordmark, tagline `Lend, borrow, stay on good terms.`
+- Show `Skip` on pages 1–2. The 64dp bookmark badge and large wordmark lift once above the tagline `Lend, borrow, stay on good terms.`
 - Three swipeable pages, each a flat faceless illustration on a soft `surfaceMuted` disc plus a title and one line:
   1. **Track what you lend** — two hands passing a ₹ coin.
   2. **Remember what you owe** — a ledger page with green / rose entries and a `FRI 24` due tab.
   3. **Stay on good terms** — a gentle reminder bubble and a green `Sent it, thanks!` reply.
 - Footer: page dots (the active dot stretches to 24dp in `brandPrimary`) and a 56dp terracotta next button that grows into a `Get started` pill on the last page. Art drifts with a slight parallax as you swipe; a selection haptic marks each page; `Get started` plays the success haptic and fades to Sign-in.
-- Reduce motion: no parallax, no wallet peek; pages still swipe.
+- With reduce motion enabled, pages still swipe and the brand block remains still.
 - The native splash stays a static mark on `canvas` (Android only shows a static image there); the welcome pages carry the brand moment.
 
 ### S01 — Launch / authentication routing
@@ -939,7 +925,7 @@ The app maps `error.code` (`architecture.md` §6.6) to copy; it never displays s
 
 Define **exactly two** reusable empty-state concepts if time permits; both must work in light and dark mode by consuming tokens, not hard-coded colors:
 
-1. **`EmptyLedgerIllustration`** (v1.6) — the flat brand wallet mark (`HeroWallet`, still) resting on a soft `surfaceMuted` disc, with a small ruled page and a green `lentText` check. Canvas ~168×132dp. Use on empty Home and Loans; do not repeat it on the same page.
+1. **`EmptyLedgerIllustration`** uses the bookmark badge on a soft `surfaceMuted` disc with a ruled page and a green `lentText` check. Use it on empty Home and Loans.
 2. **`EmptyPeopleIllustration`** (v1.6) — two overlapping initial circles, green (`lent*`) and rose (`borrowed*`), with a gentle connecting stroke on a soft disc. Canvas ~136×108dp; no faces, no stock people. Use only on an empty People screen.
 
 **Vector construction rules:** 1.5–2dp line weight, round line caps, no more than 3 tonal fills, plenty of whitespace, no detailed texture, gradients, glows, blur filters, animated paths or heavyweight Lottie bundles. Export as viewBox-based vectors, not screenshots. The illustrations are optional enhancements; screens remain complete without them. Do not create a decorative logo as a third competing hero illustration.

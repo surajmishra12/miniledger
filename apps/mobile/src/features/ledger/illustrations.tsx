@@ -1,14 +1,14 @@
 /**
  * Empty-state art that consumes theme tokens (design.md §10.2). Accents are semantic
- * (green owed to you, rose you owe), never the terracotta action colour.
+ * (green owed to you, rose you owe).
  */
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { HeroWallet } from '@/components/HeroWallet';
+import { BrandMark } from '@/components/BrandMark';
 import { useTheme } from '@/theme/theme-provider';
 
-/** The brand wallet resting on a soft disc with a ruled page and a green check. */
+/** The brand notebook resting on a soft disc with a ruled page and a green check. */
 export function EmptyLedgerIllustration() {
   const { colors } = useTheme();
   return (
@@ -45,8 +45,8 @@ export function EmptyLedgerIllustration() {
           fill="none"
         />
       </Svg>
-      <View style={styles.wallet}>
-        <HeroWallet size={96} />
+      <View style={styles.notebook}>
+        <BrandMark size={76} />
       </View>
     </View>
   );
@@ -94,5 +94,5 @@ export function EmptyPeopleIllustration() {
 
 const styles = StyleSheet.create({
   ledger: { width: 168, height: 132 },
-  wallet: { position: 'absolute', left: 36, top: 10, transform: [{ rotate: '-6deg' }] },
+  notebook: { position: 'absolute', left: 46, top: 18, transform: [{ rotate: '-6deg' }] },
 });

@@ -32,7 +32,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // Receipts and credentials are never backed up (architecture.md §8).
     allowBackup: false,
     adaptiveIcon: {
-      backgroundColor: '#121212',
+      backgroundColor: '#202023',
       // 432×432 (108dp @ xxxhdpi) with the mark inside the 66dp safe zone.
       foregroundImage: './assets/brand/ledger-adaptive.png',
       monochromeImage: './assets/brand/ledger-adaptive.png',
@@ -58,7 +58,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         backgroundColor: '#F4F4F5',
         image: './assets/brand/ledger-mark-light.png',
-        imageWidth: 120,
+        imageWidth: 88,
         dark: { backgroundColor: '#0C0C0D', image: './assets/brand/ledger-mark-dark.png' },
       },
     ],

@@ -37,12 +37,14 @@ main {
 }
 
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-weight: 700;
   font-size: 19px;
   margin: 0 0 24px;
 }
 
-.brand span,
 a {
   color: var(--brand);
 }

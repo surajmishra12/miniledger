@@ -1,6 +1,6 @@
 /**
- * S00 Welcome (design.md S00): shown once per device before sign-in. The wallet mark greets
- * with a coin peek, three swipeable pages explain the app, and the next button grows into
+ * S00 Welcome (design.md S00): shown once per device before sign-in. The brand mark lifts
+ * once, three swipeable pages explain the app, and the next button grows into
  * "Get started" on the last page. Everything follows the swipe; reduce motion keeps it still.
  */
 import { useRouter } from 'expo-router';
@@ -23,7 +23,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { ControlPressable } from '@/components/ControlPressable';
-import { HeroWallet } from '@/components/HeroWallet';
 import { Wordmark } from '@/components/Wordmark';
 import { HandoverArt, LedgerArt, ReminderArt } from '@/features/onboarding/illustrations';
 import { useWelcome } from '@/features/onboarding/welcome-state';
@@ -119,17 +118,16 @@ export default function WelcomeScreen() {
   const [page, setPage] = useState(0);
   const last = useRef(0);
 
-  // The mark says hello once: the cover opens and a coin peeks out.
-  const open = useSharedValue(0);
+  const greeting = useSharedValue(0);
   useEffect(() => {
     if (reduceMotion) return;
-    open.set(
-      withDelay(
-        350,
-        withSequence(withSpring(1, springLively), withDelay(500, withSpring(0, springLively))),
-      ),
+    greeting.set(
+      withDelay(350, withSequence(withSpring(1, springLively), withSpring(0, springLively))),
     );
-  }, [open, reduceMotion]);
+  }, [greeting, reduceMotion]);
+  const brandMotion = useAnimatedStyle(() => ({
+    transform: [{ translateY: reduceMotion ? 0 : -greeting.get() * 4 }],
+  }));
 
   const onScroll = useAnimatedScrollHandler((e) => {
     x.set(e.contentOffset.x);
@@ -194,8 +192,9 @@ export default function WelcomeScreen() {
       </View>
 
       <View style={styles.brand}>
-        <HeroWallet size={92} open={open} coin />
-        <Wordmark size="large" mark={false} />
+        <Animated.View style={brandMotion}>
+          <Wordmark size="large" />
+        </Animated.View>
         <AppText color="textSecondary" align="center">
           Lend, borrow, stay on good terms.
         </AppText>
