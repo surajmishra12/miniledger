@@ -1,6 +1,6 @@
-import { NotebookText } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 
+import ledgerMark from '@/assets/brand/ledger-mark-dark.png';
 import { useTheme } from '@/theme/theme-provider';
 import { radius, space } from '@/theme/tokens';
 
@@ -30,10 +30,10 @@ export function Wordmark({
             { width: markSize, height: markSize, backgroundColor: colors.brandPrimary },
           ]}
         >
-          <NotebookText
-            size={Math.round(markSize * 0.58)}
-            color={colors.onBrand}
-            strokeWidth={1.8}
+          <Image
+            source={ledgerMark}
+            fadeDuration={0}
+            style={{ width: markSize, height: markSize, tintColor: colors.onBrand }}
           />
         </View>
       ) : null}

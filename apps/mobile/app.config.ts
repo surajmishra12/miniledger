@@ -21,7 +21,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   version: '1.0.0',
   orientation: 'portrait',
   // Full-bleed 512×512 icon; also the Play Store listing icon (design.md §1.2).
-  icon: './assets/brand/icon.png',
+  icon: './assets/brand/ledger-icon.png',
   scheme: 'miniledger',
   // Android colorPrimary (recents/task tint) = brandPrimary (design.md §2.1).
   primaryColor: '#18181A',
@@ -32,11 +32,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // Receipts and credentials are never backed up (architecture.md §8).
     allowBackup: false,
     adaptiveIcon: {
-      // Cream background behind the logo mark (design.md §1.2).
-      backgroundColor: '#F4F4F5',
+      backgroundColor: '#121212',
       // 432×432 (108dp @ xxxhdpi) with the mark inside the 66dp safe zone.
-      foregroundImage: './assets/brand/adaptive-foreground.png',
-      // monochromeImage: add './assets/brand/adaptive-monochrome.png' when the themed-icon asset exists.
+      foregroundImage: './assets/brand/ledger-adaptive.png',
+      monochromeImage: './assets/brand/ledger-adaptive.png',
     },
     predictiveBackGestureEnabled: false,
     // Receipts use the camera and the Android photo picker only (architecture.md §10.1):
@@ -58,10 +57,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'expo-splash-screen',
       {
         backgroundColor: '#F4F4F5',
-        image: './assets/brand/mark.png',
+        image: './assets/brand/ledger-mark-light.png',
         imageWidth: 120,
-        // Onyx canvas with the full-colour mark, no brown wash (design.md §6.1 S01).
-        dark: { backgroundColor: '#0C0C0D', image: './assets/brand/mark.png' },
+        dark: { backgroundColor: '#0C0C0D', image: './assets/brand/ledger-mark-dark.png' },
       },
     ],
     'expo-secure-store',
